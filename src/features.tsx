@@ -3,22 +3,23 @@ import {Button, Icon, Loader, Switch, Tooltip} from '@gravity-ui/uikit';
 import {useEffect, useState} from 'react';
 
 import {api, send} from './api';
+import {t} from './i18n';
 
 export function FormatTools({wrap, link, disabled = false}: {wrap: (before: string, after?: string) => void; link: (image: boolean) => void; disabled?: boolean}) {
   return <div className="format-tools">
-    <Tooltip content="Заголовок" openDelay={350}><Button view="flat" aria-label="Добавить заголовок" disabled={disabled} onClick={() => wrap('## ')}>H₂</Button></Tooltip>
-    <Tooltip content="Жирный" openDelay={350}><Button view="flat" aria-label="Жирный текст" disabled={disabled} onClick={() => wrap('**','**')}><b>B</b></Button></Tooltip>
-    <Tooltip content="Курсив" openDelay={350}><Button view="flat" aria-label="Курсив" disabled={disabled} onClick={() => wrap('*','*')}><i>I</i></Button></Tooltip>
-    <Tooltip content="Зачёркнутый текст" openDelay={350}><Button view="flat" aria-label="Зачёркнутый текст" disabled={disabled} onClick={() => wrap('~~','~~')}><s>S</s></Button></Tooltip>
-    <Tooltip content="Вставить ссылку" openDelay={350}><Button view="flat" aria-label="Вставить ссылку" disabled={disabled} onClick={() => link(false)}><Icon data={Link} size={16} /></Button></Tooltip>
-    <Tooltip content="Вставить изображение" openDelay={350}><Button view="flat" aria-label="Вставить изображение" disabled={disabled} onClick={() => link(true)}><Icon data={Picture} size={16} /></Button></Tooltip>
-    <Tooltip content="Встроенный код" openDelay={350}><Button view="flat" aria-label="Вставить код" disabled={disabled} onClick={() => wrap('`','`')}><Icon data={Code} size={16} /></Button></Tooltip>
-    <Tooltip content="Блок кода" openDelay={350}><Button view="flat" aria-label="Вставить блок кода" disabled={disabled} onClick={() => wrap('\n```\n','\n```\n')}>```</Button></Tooltip>
-    <Tooltip content="Список" openDelay={350}><Button view="flat" aria-label="Добавить пункт списка" disabled={disabled} onClick={() => wrap('- ')}><Icon data={ListUl} size={16} /></Button></Tooltip>
-    <Tooltip content="Задача" openDelay={350}><Button view="flat" aria-label="Добавить задачу" disabled={disabled} onClick={() => wrap('- [ ] ')}><Icon data={ListCheck} size={16} /></Button></Tooltip>
-    <Tooltip content="Цитата" openDelay={350}><Button view="flat" aria-label="Добавить цитату" disabled={disabled} onClick={() => wrap('> ')}><Icon data={QuoteOpen} size={16} /></Button></Tooltip>
-    <Tooltip content="Горизонтальный разделитель" openDelay={350}><Button view="flat" aria-label="Добавить разделитель" disabled={disabled} onClick={() => wrap('\n\n---\n\n')}><Icon data={Minus} size={16} /></Button></Tooltip>
-    <Tooltip content="Вставить таблицу" openDelay={350}><Button view="flat" aria-label="Вставить таблицу" disabled={disabled} onClick={() => wrap('\n\n| Столбец 1 | Столбец 2 |\n| --- | --- |\n|  |  |\n\n')}>⊞</Button></Tooltip>
+    <Tooltip content={t("Заголовок")} openDelay={350}><Button view="flat" aria-label={t("Добавить заголовок")} disabled={disabled} onClick={() => wrap('## ')}>H₂</Button></Tooltip>
+    <Tooltip content={t("Жирный")} openDelay={350}><Button view="flat" aria-label={t("Жирный текст")} disabled={disabled} onClick={() => wrap('**','**')}><b>B</b></Button></Tooltip>
+    <Tooltip content={t("Курсив")} openDelay={350}><Button view="flat" aria-label={t("Курсив")} disabled={disabled} onClick={() => wrap('*','*')}><i>I</i></Button></Tooltip>
+    <Tooltip content={t("Зачёркнутый текст")} openDelay={350}><Button view="flat" aria-label={t("Зачёркнутый текст")} disabled={disabled} onClick={() => wrap('~~','~~')}><s>S</s></Button></Tooltip>
+    <Tooltip content={t("Вставить ссылку")} openDelay={350}><Button view="flat" aria-label={t("Вставить ссылку")} disabled={disabled} onClick={() => link(false)}><Icon data={Link} size={16} /></Button></Tooltip>
+    <Tooltip content={t("Вставить изображение")} openDelay={350}><Button view="flat" aria-label={t("Вставить изображение")} disabled={disabled} onClick={() => link(true)}><Icon data={Picture} size={16} /></Button></Tooltip>
+    <Tooltip content={t("Встроенный код")} openDelay={350}><Button view="flat" aria-label={t("Вставить код")} disabled={disabled} onClick={() => wrap('`','`')}><Icon data={Code} size={16} /></Button></Tooltip>
+    <Tooltip content={t("Блок кода")} openDelay={350}><Button view="flat" aria-label={t("Вставить блок кода")} disabled={disabled} onClick={() => wrap('\n```\n','\n```\n')}>```</Button></Tooltip>
+    <Tooltip content={t("Список")} openDelay={350}><Button view="flat" aria-label={t("Добавить пункт списка")} disabled={disabled} onClick={() => wrap('- ')}><Icon data={ListUl} size={16} /></Button></Tooltip>
+    <Tooltip content={t("Задача")} openDelay={350}><Button view="flat" aria-label={t("Добавить задачу")} disabled={disabled} onClick={() => wrap('- [ ] ')}><Icon data={ListCheck} size={16} /></Button></Tooltip>
+    <Tooltip content={t("Цитата")} openDelay={350}><Button view="flat" aria-label={t("Добавить цитату")} disabled={disabled} onClick={() => wrap('> ')}><Icon data={QuoteOpen} size={16} /></Button></Tooltip>
+    <Tooltip content={t("Горизонтальный разделитель")} openDelay={350}><Button view="flat" aria-label={t("Добавить разделитель")} disabled={disabled} onClick={() => wrap('\n\n---\n\n')}><Icon data={Minus} size={16} /></Button></Tooltip>
+    <Tooltip content={t("Вставить таблицу")} openDelay={350}><Button view="flat" aria-label={t("Вставить таблицу")} disabled={disabled} onClick={() => wrap(t("\n\n| Столбец 1 | Столбец 2 |\n| --- | --- |\n|  |  |\n\n"))}>⊞</Button></Tooltip>
   </div>;
 }
 
@@ -31,14 +32,14 @@ export function StartupControls({notify}: {notify: (text: string, error?: boolea
   async function update(patch: Partial<Startup>) {
     if (!value) return;
     setBusy(true);
-    try { const result = await send<Startup>('/settings/startup', {...value, ...patch}, 'PUT'); setValue(result); notify('Настройки запуска сохранены'); }
+    try { const result = await send<Startup>('/settings/startup', {...value, ...patch}, 'PUT'); setValue(result); notify(t("Настройки запуска сохранены")); }
     catch (e: any) { notify(e.message, true); }
     finally { setBusy(false); }
   }
   if (error) return <p className="error-text">{error}</p>;
-  if (!value) return <p className="muted"><Loader size="s" /> Настройки запуска…</p>;
+  if (!value) return <p className="muted"><Loader size="s" />{t(" Настройки запуска…")}</p>;
   return <>
-    <div className="setting-row"><div><strong>Запускать при входе в систему</strong><p>Локальный сервер в фоне.<br />Изменение применяется при следующем входе.</p></div><Switch controlProps={{'aria-label': 'Запускать при входе в систему'}} checked={value.autostart} disabled={busy || !value.supported} onUpdate={(autostart) => void update({autostart})} /></div>
-    <div className="setting-row"><div><strong>Открывать браузер при запуске</strong><p>Для автозапуска и файлов start.<br />По умолчанию сервер запускается тихо.</p></div><Switch controlProps={{'aria-label': 'Открывать браузер при запуске'}} checked={value.openBrowser} disabled={busy} onUpdate={(openBrowser) => void update({openBrowser})} /></div>
+    <div className="setting-row"><div><strong>{t("Запускать при входе в систему")}</strong><p>{t("Локальный сервер в фоне.")}<br />{t("Изменение применяется при следующем входе.")}</p></div><Switch controlProps={{'aria-label': t("Запускать при входе в систему")}} checked={value.autostart} disabled={busy || !value.supported} onUpdate={(autostart) => void update({autostart})} /></div>
+    <div className="setting-row"><div><strong>{t("Открывать браузер при запуске")}</strong><p>{t("Для автозапуска и файлов start.")}<br />{t("По умолчанию сервер запускается тихо.")}</p></div><Switch controlProps={{'aria-label': t("Открывать браузер при запуске")}} checked={value.openBrowser} disabled={busy} onUpdate={(openBrowser) => void update({openBrowser})} /></div>
   </>;
 }

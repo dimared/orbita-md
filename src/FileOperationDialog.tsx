@@ -4,6 +4,7 @@ import {useEffect, useState} from 'react';
 
 import {api, query} from './api';
 import {Overlay} from './components';
+import {t} from './i18n';
 import type {Entry, Project} from './types';
 
 export type FileOperation = {entry: Entry; kind: 'rename' | 'move'};
@@ -25,11 +26,11 @@ export function FileOperationDialog({project, operation, onCommit, onClose}: {pr
   const target = folder ? `${folder}/${name.trim()}` : name.trim();
   async function submit() {
     setError('');
-    if (!name.trim() || /[/\\\x00-\x1f]/.test(name) || ['.', '..'].includes(name.trim())) { setError('Укажите имя без пути и управляющих символов.'); return; }
+    if (!name.trim() || /[/\\\x00-\x1f]/.test(name) || ['.', '..'].includes(name.trim())) { setError(t("Укажите имя без пути и управляющих символов.")); return; }
     setBusy(true);
     try { await onCommit(entry.path, target); onClose(); }
     catch (e: any) { setError(e.message); }
     finally { setBusy(false); }
   }
-  return <Overlay title={kind === 'rename' ? (entry.directory ? 'Переименовать папку' : 'Переименовать файл') : (entry.directory ? 'Переместить папку' : 'Переместить файл')} onClose={() => !busy && onClose()}><p className="muted">{entry.path}</p><form onSubmit={(event) => { event.preventDefault(); void submit(); }}><TextInput autoFocus controlProps={{'aria-label': 'Новое имя', onFocus: (event) => { const end = !entry.directory && name.lastIndexOf('.') > 0 ? name.lastIndexOf('.') : name.length; event.target.setSelectionRange(0, end); }}} value={name} onUpdate={setName} disabled={busy} />{kind === 'move' && <><p className="destination-path">Папка назначения: <strong>{project.name}{folder ? ` / ${folder}` : ' (корень)'}</strong></p><div className="destination-folders">{folder && <button type="button" disabled={busy} onClick={() => setFolder(folder.split('/').slice(0, -1).join('/'))}>← На уровень выше</button>}{loading ? <Loader size="s" /> : folders.map((item) => <button key={item.path} type="button" disabled={busy} onClick={() => setFolder(item.path)}><Icon data={FolderFill} size={17} /><span>{item.name}</span><Icon data={ChevronRight} size={13} /></button>)}{!loading && !folders.length && <p className="muted">В этой папке нет доступных подпапок.</p>}</div></>}{error && <p className="error-text" role="alert">{error}</p>}<div className="modal-footer"><Button disabled={busy} onClick={onClose}>Отмена</Button><Button type="submit" view="action" loading={busy} disabled={busy || loading || !name.trim() || target === entry.path}>{kind === 'rename' ? 'Переименовать' : 'Переместить сюда'}</Button></div></form></Overlay>;
+  return <Overlay title={kind === 'rename' ? (entry.directory ? t("Переименовать папку") : t("Переименовать файл")) : (entry.directory ? t("Переместить папку") : t("Переместить файл"))} onClose={() => !busy && onClose()}><p className="muted">{entry.path}</p><form onSubmit={(event) => { event.preventDefault(); void submit(); }}><TextInput autoFocus controlProps={{'aria-label': t("Новое имя"), onFocus: (event) => { const end = !entry.directory && name.lastIndexOf('.') > 0 ? name.lastIndexOf('.') : name.length; event.target.setSelectionRange(0, end); }}} value={name} onUpdate={setName} disabled={busy} />{kind === 'move' && <><p className="destination-path">{t("Папка назначения: ")}<strong>{project.name}{folder ? ` / ${folder}` : t(" (корень)")}</strong></p><div className="destination-folders">{folder && <button type="button" disabled={busy} onClick={() => setFolder(folder.split('/').slice(0, -1).join('/'))}>{t("← На уровень выше")}</button>}{loading ? <Loader size="s" /> : folders.map((item) => <button key={item.path} type="button" disabled={busy} onClick={() => setFolder(item.path)}><Icon data={FolderFill} size={17} /><span>{item.name}</span><Icon data={ChevronRight} size={13} /></button>)}{!loading && !folders.length && <p className="muted">{t("В этой папке нет доступных подпапок.")}</p>}</div></>}{error && <p className="error-text" role="alert">{error}</p>}<div className="modal-footer"><Button disabled={busy} onClick={onClose}>{t("Отмена")}</Button><Button type="submit" view="action" loading={busy} disabled={busy || loading || !name.trim() || target === entry.path}>{kind === 'rename' ? t("Переименовать") : t("Переместить сюда")}</Button></div></form></Overlay>;
 }

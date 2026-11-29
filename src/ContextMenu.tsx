@@ -1,6 +1,7 @@
 import {useLayoutEffect, useRef, useState} from 'react';
 import type {MouseEvent} from 'react';
 
+import {t} from './i18n';
 export type MenuItem = {label: string; action: () => void; disabled?: boolean; danger?: boolean; separator?: boolean};
 export type MenuPoint = {x: number; y: number};
 export function menuPoint(event: MouseEvent<HTMLElement>): MenuPoint {
@@ -26,7 +27,7 @@ export function ContextMenu({point, items, onClose}: {point: MenuPoint; items: M
       if (element.contains(document.activeElement) || document.activeElement === document.body) previous?.focus();
     };
   }, [point.x, point.y]);
-  return <div ref={menu} className="context-menu" role="menu" aria-label="Действия" style={{left: position.x, top: position.y}} onContextMenu={(event) => event.preventDefault()} onKeyDown={(event) => {
+  return <div ref={menu} className="context-menu" role="menu" aria-label={t("Действия")} style={{left: position.x, top: position.y}} onContextMenu={(event) => event.preventDefault()} onKeyDown={(event) => {
     if (event.key === 'Escape' || event.key === 'Tab') { event.preventDefault(); onClose(); return; }
     const buttons = [...menu.current!.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
     const index = buttons.indexOf(document.activeElement as HTMLButtonElement);

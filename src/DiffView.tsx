@@ -1,3 +1,5 @@
+import {t} from './i18n';
+
 type DiffRow = {kind: 'add' | 'remove' | 'context' | 'range' | 'note'; text: string; oldLine?: number; newLine?: number};
 
 function diffRows(text: string, untracked: boolean): DiffRow[] {
@@ -24,5 +26,5 @@ function diffRows(text: string, untracked: boolean): DiffRow[] {
 
 export function DiffView({text, untracked = false}: {text: string; untracked?: boolean}) {
   const rows = diffRows(text, untracked);
-  return <div className="diff-content">{rows.length ? <table className="diff-table" aria-label="Изменения файла"><tbody>{rows.map((row, i) => row.kind === 'range' || row.kind === 'note' ? <tr key={i} className={`diff-${row.kind}`}><td colSpan={4}>{row.text}</td></tr> : <tr key={i} className={`diff-${row.kind}`}><td className="diff-line-number">{row.oldLine ?? ''}</td><td className="diff-line-number">{row.newLine ?? ''}</td><td className="diff-sign" aria-label={row.kind === 'add' ? 'Добавлено' : row.kind === 'remove' ? 'Удалено' : undefined}>{row.kind === 'add' ? '+' : row.kind === 'remove' ? '−' : ' '}</td><td className="diff-line-text">{row.text || ' '}</td></tr>)}</tbody></table> : <p className="diff-empty">Текстовых различий нет. Возможны изменения прав доступа, переименование или бинарное содержимое.</p>}</div>;
+  return <div className="diff-content">{rows.length ? <table className="diff-table" aria-label={t("Изменения файла")}><tbody>{rows.map((row, i) => row.kind === 'range' || row.kind === 'note' ? <tr key={i} className={`diff-${row.kind}`}><td colSpan={4}>{row.text}</td></tr> : <tr key={i} className={`diff-${row.kind}`}><td className="diff-line-number">{row.oldLine ?? ''}</td><td className="diff-line-number">{row.newLine ?? ''}</td><td className="diff-sign" aria-label={row.kind === 'add' ? t("Добавлено") : row.kind === 'remove' ? t("Удалено") : undefined}>{row.kind === 'add' ? '+' : row.kind === 'remove' ? '−' : ' '}</td><td className="diff-line-text">{row.text || ' '}</td></tr>)}</tbody></table> : <p className="diff-empty">{t("Текстовых различий нет. Возможны изменения прав доступа, переименование или бинарное содержимое.")}</p>}</div>;
 }

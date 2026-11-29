@@ -4,6 +4,7 @@ import {StateEffect, StateField, Transaction} from '@codemirror/state';
 import type {EditorState} from '@codemirror/state';
 import {EditorView, WidgetType} from '@codemirror/view';
 
+import {getLanguage, t} from './i18n';
 type Alignment = '' | 'left' | 'center' | 'right';
 type Cell = {text: string; from: number; to: number};
 type Row = {cells: Cell[]; from: number; to: number};
@@ -130,6 +131,7 @@ export function focusTableCell(view: EditorView): boolean {
 }
 
 class TableController {
+  readonly locale = getLanguage();
   readonly element = document.createElement('div');
   private grid = document.createElement('table');
   private scroll = document.createElement('div');
@@ -148,19 +150,19 @@ class TableController {
 
   constructor(readonly view: EditorView, public table: Table) {
     this.element.className = 'live-table markdown-body'; this.element.contentEditable = 'false';
-    this.element.setAttribute('aria-label', 'Таблица');
-    const toolbar = document.createElement('div'); toolbar.className = 'live-table-toolbar'; toolbar.setAttribute('role', 'toolbar'); toolbar.setAttribute('aria-label', 'Действия с таблицей');
+    this.element.setAttribute('aria-label', t("Таблица"));
+    const toolbar = document.createElement('div'); toolbar.className = 'live-table-toolbar'; toolbar.setAttribute('role', 'toolbar'); toolbar.setAttribute('aria-label', t("Действия с таблицей"));
     this.caption.className = 'live-table-position';
-    this.rowMenu = this.menu('Строка', [['above', 'Вставить выше'], ['below', 'Вставить ниже'], ['delete', 'Удалить строку']], (action) => this.changeRow(action));
-    this.colMenu = this.menu('Столбец', [['before', 'Вставить слева'], ['after', 'Вставить справа'], ['delete', 'Удалить столбец']], (action) => this.changeColumn(action));
-    this.alignMenu = this.menu('Выравнивание', [['default', 'По умолчанию'], ['left', 'По левому краю'], ['center', 'По центру'], ['right', 'По правому краю']], (action) => this.align(action));
-    const source = document.createElement('button'); source.type = 'button'; source.className = 'live-table-source'; source.textContent = 'Исходник'; source.title = 'Редактировать Markdown таблицы';
+    this.rowMenu = this.menu(t("Строка"), [['above', t("Вставить выше")], ['below', t("Вставить ниже")], ['delete', t("Удалить строку")]], (action) => this.changeRow(action));
+    this.colMenu = this.menu(t("Столбец"), [['before', t("Вставить слева")], ['after', t("Вставить справа")], ['delete', t("Удалить столбец")]], (action) => this.changeColumn(action));
+    this.alignMenu = this.menu(t("Выравнивание"), [['default', t("По умолчанию")], ['left', t("По левому краю")], ['center', t("По центру")], ['right', t("По правому краю")]], (action) => this.align(action));
+    const source = document.createElement('button'); source.type = 'button'; source.className = 'live-table-source'; source.textContent = t("Исходник"); source.title = t("Редактировать Markdown таблицы");
     source.addEventListener('click', () => {
       const position = this.cellPosition();
       this.view.dispatch({selection: {anchor: position}, effects: sourceMode.of({from: this.table.from, to: this.table.to})}); this.view.focus();
     });
     toolbar.append(this.caption, this.rowMenu, this.colMenu, this.alignMenu, source);
-    this.scroll.className = 'live-table-scroll'; this.grid.setAttribute('role', 'grid'); this.grid.setAttribute('aria-label', 'Редактируемая таблица');
+    this.scroll.className = 'live-table-scroll'; this.grid.setAttribute('role', 'grid'); this.grid.setAttribute('aria-label', t("Редактируемая таблица"));
     this.scroll.append(this.grid); this.element.append(toolbar, this.scroll);
     this.element.addEventListener('keydown', (event) => {
       const key = event.key.toLowerCase();
@@ -175,7 +177,7 @@ class TableController {
   }
 
   private menu(label: string, options: string[][], action: (value: string) => void): HTMLSelectElement {
-    const select = document.createElement('select'); select.className = 'live-table-menu'; select.setAttribute('aria-label', label); select.title = label === 'Выравнивание' ? 'Выравнивание текущего столбца' : `Действия: ${label.toLowerCase()}`;
+    const select = document.createElement('select'); select.className = 'live-table-menu'; select.setAttribute('aria-label', label); select.title = label === t("Выравнивание") ? t("Выравнивание текущего столбца") : t("Действия: {0}", label.toLowerCase());
     const placeholder = new Option(label, ''); placeholder.disabled = true; select.add(placeholder);
     options.forEach(([value, text]) => select.add(new Option(text, value)));
     select.value = ''; select.addEventListener('change', () => { const value = select.value; select.value = ''; action(value); }); return select;
@@ -220,7 +222,7 @@ class TableController {
       cell.style.textAlign = this.table.alignment[colIndex] || 'left';
       cell.tabIndex = selected ? 0 : -1; cell.classList.toggle('is-selected', selected);
       cell.setAttribute('aria-selected', String(selected));
-      cell.setAttribute('aria-label', `${rowIndex === 0 ? 'Заголовок' : `Строка ${rowIndex}`}, столбец ${colIndex + 1}`);
+      cell.setAttribute('aria-label', t("{0}, столбец {1}", rowIndex === 0 ? t("Заголовок") : t("Строка {0}", rowIndex), colIndex + 1));
       if (selected && this.input) {
         delete cell.dataset.markdown;
         if (!cell.contains(this.input)) cell.replaceChildren(this.input);
@@ -232,7 +234,7 @@ class TableController {
           const end = Math.max(0, Math.min(range.to - from, value.length));
           this.input.value = value; this.input.setSelectionRange(start, end);
         }
-        this.input.setAttribute('aria-label', `Редактирование: ${rowIndex === 0 ? 'заголовок' : `строка ${rowIndex}`}, столбец ${colIndex + 1}`);
+        this.input.setAttribute('aria-label', t("Редактирование: {0}, столбец {1}", rowIndex === 0 ? t("заголовок") : t("строка {0}", rowIndex), colIndex + 1));
         this.input.style.textAlign = cell.style.textAlign;
       } else {
         const text = this.table.rows[rowIndex].cells[colIndex]?.text || '';
@@ -241,14 +243,14 @@ class TableController {
         }
       }
     }));
-    this.caption.textContent = `${this.active.row === 0 ? 'Заголовок' : `Строка ${this.active.row}`} · ${this.active.col + 1}`;
+    this.caption.textContent = `${this.active.row === 0 ? t("Заголовок") : t("Строка {0}", this.active.row)} · ${this.active.col + 1}`;
     this.rowMenu.options[1].disabled = this.active.row === 0;
     const deleteRow = this.rowMenu.options[3];
     deleteRow.disabled = this.table.rows.length === 1;
-    deleteRow.text = this.active.row === 0 ? 'Удалить заголовок' : 'Удалить строку';
-    deleteRow.title = deleteRow.disabled ? 'В таблице должна остаться хотя бы одна строка' : this.active.row === 0 ? 'Следующая строка станет заголовком' : '';
+    deleteRow.text = this.active.row === 0 ? t("Удалить заголовок") : t("Удалить строку");
+    deleteRow.title = deleteRow.disabled ? t("В таблице должна остаться хотя бы одна строка") : this.active.row === 0 ? t("Следующая строка станет заголовком") : '';
     this.colMenu.options[3].disabled = this.table.alignment.length === 1;
-    this.alignMenu.title = `Выравнивание столбца ${this.active.col + 1}: ${{'': 'по умолчанию', left: 'слева', center: 'по центру', right: 'справа'}[this.table.alignment[this.active.col]]}`;
+    this.alignMenu.title = t("Выравнивание столбца {0}: {1}", this.active.col + 1, {'': t("по умолчанию"), left: t("слева"), center: t("по центру"), right: t("справа")}[this.table.alignment[this.active.col]]);
     if (focused && needsGrid) this.deferFocus();
   }
   update(table: Table) {
@@ -283,8 +285,8 @@ class TableController {
     if (!this.current()) return;
     this.active = {row, col}; this.firstInput = true;
     const input = document.createElement('textarea'); input.className = 'live-table-input'; input.rows = 1; input.spellcheck = false;
-    input.setAttribute('aria-label', `Редактирование: ${row === 0 ? 'заголовок' : `строка ${row}`}, столбец ${col + 1}`);
-    input.title = 'Tab — следующая ячейка · Enter — строка ниже · Escape — завершить';
+    input.setAttribute('aria-label', t("Редактирование: {0}, столбец {1}", row === 0 ? t("заголовок") : t("строка {0}", row), col + 1));
+    input.title = t("Tab — следующая ячейка · Enter — строка ниже · Escape — завершить");
     input.value = this.table.rows[row].cells[col]?.text || '';
     this.input = input; this.render(); input.focus({preventScroll: true});
     const cell = this.table.rows[row].cells[col], range = this.view.state.selection.main;
@@ -411,23 +413,25 @@ class TableController {
 }
 
 export class EditableTableWidget extends WidgetType {
+  private readonly locale = getLanguage();
   private constructor(readonly table: Table) { super(); }
   static create(state: EditorState, from: number, to: number): EditableTableWidget | null {
     const table = parseTable(state.sliceDoc(from, to), from); return table ? new EditableTableWidget(table) : null;
   }
-  eq(other: EditableTableWidget) { return other.table.text === this.table.text && other.table.from === this.table.from; }
+  eq(other: EditableTableWidget) { return this.locale === other.locale && other.table.text === this.table.text && other.table.from === this.table.from; }
   toDOM(view: EditorView) { return new TableController(view, this.table).element; }
-  updateDOM(element: HTMLElement) { const controller = controllers.get(element); if (!controller) return false; controller.update(this.table); return true; }
+  updateDOM(element: HTMLElement) { const controller = controllers.get(element); if (!controller || controller.locale !== this.locale) return false; controller.update(this.table); return true; }
   destroy(element: HTMLElement) { controllers.get(element)?.destroy(); controllers.delete(element); }
   ignoreEvent() { return true; }
 }
 
 export class TableSourceWidget extends WidgetType {
+  private readonly locale = getLanguage();
   constructor(readonly pos: number) { super(); }
-  eq(other: TableSourceWidget) { return other.pos === this.pos; }
+  eq(other: TableSourceWidget) { return this.locale === other.locale && other.pos === this.pos; }
   toDOM(view: EditorView) {
     const wrapper = document.createElement('div'); wrapper.className = 'live-table-source-bar'; wrapper.contentEditable = 'false';
-    const button = document.createElement('button'); button.type = 'button'; button.textContent = 'Визуальная таблица';
+    const button = document.createElement('button'); button.type = 'button'; button.textContent = t("Визуальная таблица");
     button.addEventListener('click', () => { view.dispatch({effects: sourceMode.of(null)}); if (!focusTableCell(view)) view.focus(); });
     wrapper.append(button); return wrapper;
   }

@@ -7,6 +7,7 @@ import {api, query} from './api';
 import {IconButton} from './components';
 import {ContextMenu, menuPoint} from './ContextMenu';
 import type {MenuItem, MenuPoint} from './ContextMenu';
+import {t} from './i18n';
 import type {Entry, GitStatus, Project} from './types';
 
 const ENTRY_MIME = 'application/x-orbita-md-entry';
@@ -61,15 +62,15 @@ export const FileTree = forwardRef<FileTreeHandle, Props>(function FileTree(prop
   const entry = menu?.entry;
   const folder = entry?.directory ? entry.path : entry?.path.split('/').slice(0, -1).join('/') || '';
   const items: MenuItem[] = [
-    ...(entry && !entry.directory ? [{label: 'Открыть файл', action: () => props.onOpen(entry.path)}] : []),
-    {label: 'Новая заметка', action: () => props.onCreate('file', folder)},
-    {label: 'Новая папка', action: () => props.onCreate('folder', folder)},
-    ...(entry ? [{label: 'Переименовать…', action: () => props.onOperation(entry, 'rename'), separator: true}, {label: 'Переместить…', action: () => props.onOperation(entry, 'move')}] : []),
-    {label: 'Показать в системном проводнике', action: () => props.onReveal(entry?.path || ''), separator: true},
-    ...(entry && !entry.directory ? [{label: 'В системную корзину…', action: () => props.onDelete(entry.path), danger: true, separator: true}] : []),
+    ...(entry && !entry.directory ? [{label: t("Открыть файл"), action: () => props.onOpen(entry.path)}] : []),
+    {label: t("Новая заметка"), action: () => props.onCreate('file', folder)},
+    {label: t("Новая папка"), action: () => props.onCreate('folder', folder)},
+    ...(entry ? [{label: t("Переименовать…"), action: () => props.onOperation(entry, 'rename'), separator: true}, {label: t("Переместить…"), action: () => props.onOperation(entry, 'move')}] : []),
+    {label: t("Показать в системном проводнике"), action: () => props.onReveal(entry?.path || ''), separator: true},
+    ...(entry && !entry.directory ? [{label: t("В системную корзину…"), action: () => props.onDelete(entry.path), danger: true, separator: true}] : []),
   ];
   return <div ref={wrapper} className="file-tree" onContextMenu={(event) => { event.preventDefault(); setMenu({point: menuPoint(event)}); }}>
-    {dragging && <button className="tree-root-drop" onDragOver={allow} onDrop={(event) => drop(event, '')}>Переместить в корень проекта</button>}
+    {dragging && <button className="tree-root-drop" onDragOver={allow} onDrop={(event) => drop(event, '')}>{t("Переместить в корень проекта")}</button>}
     <TreeLevel {...props} folder="" depth={0} expanded={expanded} toggle={toggle} onMenu={(entry, point) => setMenu({entry, point})} onDragging={setDragging} onDropFolder={drop} />
     {menu && <ContextMenu point={menu.point} items={items} onClose={() => setMenu(null)} />}
   </div>;
@@ -85,7 +86,7 @@ function TreeLevel(props: Props & {folder: string; depth: number; expanded: Set<
     api<Entry[]>(`/tree?${query({project: project.id, path: folder, hidden})}`, {signal: controller.signal}).then((list) => { setEntries(list); setError(''); }).catch((e) => { if (e.name !== 'AbortError') setError(e.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [project.id, folder, epoch, hidden]);
-  return <>{loading && !entries.length && <div className="tree-loading"><Loader size="s" /></div>}{error && <div className="sidebar-note error-text">{error}</div>}{!loading && !entries.length && !error && <div className="empty-folder" style={{paddingLeft: `${(16 + depth * 15) / 16}rem`}}>Папка пуста</div>}{entries.map((entry) => {
+  return <>{loading && !entries.length && <div className="tree-loading"><Loader size="s" /></div>}{error && <div className="sidebar-note error-text">{error}</div>}{!loading && !entries.length && !error && <div className="empty-folder" style={{paddingLeft: `${(16 + depth * 15) / 16}rem`}}>{t("Папка пуста")}</div>}{entries.map((entry) => {
     const opened = expanded.has(entry.path);
     const gitFile = status?.files.find((f) => f.path === entry.path);
     const tag = gitFile ? (gitFile.conflict ? '!' : gitFile.index === '?' ? 'U' : gitFile.worktree.trim() || gitFile.index.trim()) : '';
@@ -96,6 +97,6 @@ function TreeLevel(props: Props & {folder: string; depth: number; expanded: Set<
       onDragOver={(event) => { if (entry.directory && event.dataTransfer.types.includes(ENTRY_MIME)) { event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = 'move'; setDropTarget(entry.path); } }}
       onDragLeave={() => setDropTarget('')} onDrop={(event) => { if (entry.directory) { setDropTarget(''); props.onDropFolder(event, entry.path); } }}>
       {entry.directory ? <><span className={`tree-chevron ${opened ? 'open' : ''}`}><Icon data={ChevronRight} size={12} /></span><Icon data={opened ? FolderOpenFill : FolderFill} size={16} /></> : <><span className="tree-indent" /><Icon data={FileText} size={15} /></>}<span className="tree-name">{entry.name}</span>{tag && <span className="file-status">{tag}</span>}
-    </button>{!entry.directory && <span className="tree-delete"><IconButton icon={TrashBin} label={`Удалить ${entry.path}`} onClick={() => onDelete(entry.path)} /></span>}</div>{entry.directory && opened && depth < 20 && <TreeLevel {...props} folder={entry.path} depth={depth + 1} />}</div>;
+    </button>{!entry.directory && <span className="tree-delete"><IconButton icon={TrashBin} label={t("Удалить {0}", entry.path)} onClick={() => onDelete(entry.path)} /></span>}</div>{entry.directory && opened && depth < 20 && <TreeLevel {...props} folder={entry.path} depth={depth + 1} />}</div>;
   })}</>;
 }

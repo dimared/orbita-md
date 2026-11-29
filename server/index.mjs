@@ -142,25 +142,28 @@ async function openProject(folder) {
   watch(item);
   return item;
 }
-async function nativePicker(kind = 'folder') {
+async function nativePicker(kind, language) {
+  const title = language === 'en'
+    ? (kind === 'file' ? 'Open file in OrbitaMD' : 'Open folder in OrbitaMD')
+    : (kind === 'file' ? 'Открыть файл в OrbitaMD' : 'Открыть папку в OrbitaMD');
   const options = {timeout: 120000, maxBuffer: 1024 * 1024};
   try {
     if (process.platform === 'darwin') {
-      const {stdout} = await exec('osascript', ['-e', kind === 'file' ? 'POSIX path of (choose file with prompt "Открыть файл в OrbitaMD")' : 'POSIX path of (choose folder with prompt "Открыть папку в OrbitaMD")'], options);
+      const {stdout} = await exec('osascript', ['-e', `POSIX path of (choose ${kind === 'file' ? 'file' : 'folder'} with prompt "${title}")`], options);
       return stdout.trim();
     }
     if (process.platform === 'win32') {
-      let script = 'Add-Type -AssemblyName System.Windows.Forms; $dialog = New-Object System.Windows.Forms.FolderBrowserDialog; $dialog.Description = "Open folder in OrbitaMD"; if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; [Console]::WriteLine($dialog.SelectedPath) }';
+      let script = `Add-Type -AssemblyName System.Windows.Forms; $dialog = New-Object System.Windows.Forms.FolderBrowserDialog; $dialog.Description = "${title}"; if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; [Console]::WriteLine($dialog.SelectedPath) }`;
       if (kind === 'file') script = script.replace('FolderBrowserDialog', 'OpenFileDialog').replace('$dialog.Description', '$dialog.Title').replace('$dialog.SelectedPath', '$dialog.FileName');
       const {stdout} = await exec('powershell.exe', ['-NoProfile', '-STA', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], options);
       return stdout.trim();
     }
     try {
-      const {stdout} = await exec('zenity', ['--file-selection', ...(kind === 'folder' ? ['--directory'] : []), '--title=Открыть в OrbitaMD'], options);
+      const {stdout} = await exec('zenity', ['--file-selection', ...(kind === 'folder' ? ['--directory'] : []), `--title=${title}`], options);
       return stdout.trim();
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
-      const {stdout} = await exec('kdialog', [kind === 'file' ? '--getopenfilename' : '--getexistingdirectory', os.homedir(), '--title', 'Открыть в OrbitaMD'], options);
+      const {stdout} = await exec('kdialog', [kind === 'file' ? '--getopenfilename' : '--getexistingdirectory', os.homedir(), '--title', title], options);
       return stdout.trim();
     }
   } catch (error) {
@@ -260,14 +263,14 @@ app.put('/api/settings/startup', async (req, res) => {
 });
 app.get('/api/projects', (_req, res) => res.json(state));
 app.post('/api/projects/open', async (req, res) => {
-  const selected = req.body.native ? await serial('picker', () => nativePicker()) : req.body.path;
+  const selected = req.body.native ? await serial('picker', () => nativePicker('folder', req.get('Accept-Language'))) : req.body.path;
   if (!selected) return res.json({cancelled: true});
   res.json(await openProject(selected));
 });
 app.post('/api/files/open', async (req, res) => {
   const expectedHash = req.body.expectedHash;
   if (expectedHash !== undefined && (typeof expectedHash !== 'string' || !/^[a-f0-9]{64}$/.test(expectedHash))) fail(400, 'Некорректная версия файла.');
-  const selected = req.body.native ? await serial('picker', () => nativePicker('file')) : req.body.path;
+  const selected = req.body.native ? await serial('picker', () => nativePicker('file', req.get('Accept-Language'))) : req.body.path;
   if (!selected) return res.json({cancelled: true});
   if (expectedHash) {
     if (typeof selected !== 'string' || !path.isAbsolute(selected)) fail(400, 'Укажите полный путь к оригиналу.');

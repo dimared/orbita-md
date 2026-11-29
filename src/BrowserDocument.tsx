@@ -10,6 +10,7 @@ import {EditorModeSwitch} from './EditorModeSwitch';
 import {hashBytes, MAX_TEXT_FILE, readTextFile} from './dropped-files';
 import type {ExternalDocument} from './dropped-files';
 import {FormatTools} from './features';
+import {getLanguage, t} from './i18n';
 import {Markdown} from './Markdown';
 import type {Mode} from './types';
 import type {EditorViewState} from './workspace';
@@ -42,7 +43,7 @@ export const BrowserDocument = forwardRef<BrowserDocumentHandle, Props>(function
   useEffect(() => {
     try {
       const draft = sessionStorage.getItem(draftKey);
-      if (draft !== null && draft !== initial) { setContent(draft); props.notify('Восстановлен черновик перетащенного файла.'); }
+      if (draft !== null && draft !== initial) { setContent(draft); props.notify(t("Восстановлен черновик перетащенного файла.")); }
     } catch {}
   }, []);
   useEffect(() => {
@@ -65,7 +66,7 @@ export const BrowserDocument = forwardRef<BrowserDocumentHandle, Props>(function
     }
     const snapshot = latest.current;
     if (snapshot.content === snapshot.disk.content) return true;
-    if (snapshot.conflict && !expectedHash) { props.notify('Файл изменился извне. Сначала сравните версии.', true); return false; }
+    if (snapshot.conflict && !expectedHash) { props.notify(t("Файл изменился извне. Сначала сравните версии."), true); return false; }
     setBusy(true); setError('');
     const operation = (async () => {
       let writable: FileSystemWritableFileStream | undefined;
@@ -80,14 +81,14 @@ export const BrowserDocument = forwardRef<BrowserDocumentHandle, Props>(function
         }
         const current = await readDisk();
         if (current.hash !== (expectedHash || snapshot.disk.hash)) {
-          if (mounted.current) { setConflict(true); setError('Файл изменился в другой вкладке или программе.'); }
+          if (mounted.current) { setConflict(true); setError(t("Файл изменился в другой вкладке или программе.")); }
           return false;
         }
         const text = current.crlf ? snapshot.content.replace(/\r?\n/g, '\r\n') : snapshot.content;
-        if (new TextEncoder().encode(text).length > MAX_TEXT_FILE) throw new Error('Файл больше 5 МБ.');
+        if (new TextEncoder().encode(text).length > MAX_TEXT_FILE) throw new Error(t("Файл больше 5 МБ."));
         writable = await props.document.handle!.createWritable({mode: 'exclusive'} as FileSystemCreateWritableOptions);
         if ((await readDisk()).hash !== current.hash) {
-          if (mounted.current) { setConflict(true); setError('Файл изменился во время сохранения.'); }
+          if (mounted.current) { setConflict(true); setError(t("Файл изменился во время сохранения.")); }
           await writable.abort(); writable = undefined; return false;
         }
         await writable.write(text); await writable.close(); writable = undefined;
@@ -102,7 +103,7 @@ export const BrowserDocument = forwardRef<BrowserDocumentHandle, Props>(function
         return true;
       } catch (e: any) {
         if (e instanceof ApiError && e.status === 409 && mounted.current) setConflict(true);
-        const message = e.name === 'NotAllowedError' ? 'Браузер не разрешил запись. Откройте файл заново или сохраните копию.' : e.message;
+        const message = e.name === 'NotAllowedError' ? t("Браузер не разрешил запись. Откройте файл заново или сохраните копию.") : e.message;
         if (mounted.current) setError(message);
         props.notify(message, true); return false;
       } finally {
@@ -117,7 +118,7 @@ export const BrowserDocument = forwardRef<BrowserDocumentHandle, Props>(function
     const saved = await saveRef.current();
     // Do not close or replace the tab if more input arrived during the write.
     if (saved && latest.current.content !== latest.current.disk.content) {
-      props.notify('Завершите ввод и повторите действие.', true); return false;
+      props.notify(t("Завершите ввод и повторите действие."), true); return false;
     }
     return saved;
   }, content: () => latest.current.content, dirty: () => latest.current.content !== latest.current.disk.content}));
@@ -147,11 +148,11 @@ export const BrowserDocument = forwardRef<BrowserDocumentHandle, Props>(function
     try { setCompare(await readDisk()); } catch (e: any) { setError(e.message); }
   }
   return <div className={`browser-document ${props.hidden ? 'pane-hidden' : ''}`}>
-    <div className="editor-topline"><div className="breadcrumbs"><span className="external-label" title={props.document.server?.path || 'Файл открыт напрямую через браузер'}>Внешний файл</span><span>{name}</span><Button view="flat" title="Сохранить как" onClick={() => props.onSaveAs(content)}><Icon data={FloppyDisk} size={16} /></Button></div><div className="editor-save">{busy ? <><Loader size="s" />Сохранение…</> : conflict ? 'Конфликт версий' : error ? 'Не сохранено' : dirty ? 'Изменено' : <><Icon data={Check} size={14} />Сохранено</>}</div></div>
+    <div className="editor-topline"><div className="breadcrumbs"><span className="external-label" title={props.document.server?.path || t("Файл открыт напрямую через браузер")}>{t("Внешний файл")}</span><span>{name}</span><Button view="flat" title={t("Сохранить как")} onClick={() => props.onSaveAs(content)}><Icon data={FloppyDisk} size={16} /></Button></div><div className="editor-save">{busy ? <><Loader size="s" />{t("Сохранение…")}</> : conflict ? t("Конфликт версий") : error ? t("Не сохранено") : dirty ? t("Изменено") : <><Icon data={Check} size={14} />{t("Сохранено")}</>}</div></div>
     <div className="editor-toolbar"><FormatTools disabled={mode === 'read' || !markdown} wrap={(before, after) => documentEditor.current?.wrap(before, after)} link={props.onLink} /><div className="toolbar-spacer" />{markdown && <EditorModeSwitch mode={mode} onChange={props.onMode} />}</div>
-    {(conflict || error) && <div className="conflict-banner"><span>{error || 'Файл изменился извне. Ваш текст остаётся в редакторе.'}</span><Button size="s" onClick={() => conflict ? void compareVersions() : void save() }>{conflict ? 'Сравнить версии' : 'Повторить'}</Button><Button size="s" onClick={() => props.onSaveAs(content)}>Сохранить копию</Button></div>}
-    <div className={`document-area mode-${mode}`}><div className={`editor-pane ${mode === 'read' ? 'pane-hidden' : ''}`}>{mode === 'split' && <div className="pane-caption">MARKDOWN</div>}<Editor ref={(editor) => { documentEditor.current = editor; props.onEditor(editor); }} initialView={props.initialView} onViewChange={props.onViewChange} value={content} live={mode === 'live'} projectId={props.document.server?.id || ''} filePath={name} onChange={(text) => { latest.current = {...latest.current, content: text}; setContent(text); }} onSave={() => void saveRef.current()} onPosition={() => {}} onScroll={(ratio) => { if (preview.current && mode === 'split') preview.current.scrollTop = ratio * (preview.current.scrollHeight - preview.current.clientHeight); }} /></div>{(mode === 'split' || mode === 'read') && <div className="preview-pane">{mode === 'split' && <div className="pane-caption">ПРЕДПРОСМОТР</div>}<div className="preview-scroll" ref={preview}><article className="markdown-body"><Markdown content={content} projectId={props.document.server?.id || ''} filePath={name} /></article></div></div>}</div>
-    <footer className="statusbar"><span>Внешний файл · {props.document.server ? 'локальный сервер' : 'доступ через браузер'}</span><div className="statusbar-spacer" /><span>{content.length.toLocaleString('ru')} симв.</span><span>UTF-8</span></footer>
-    {compare && <Overlay title="Сравнить версии оригинала" wide onClose={() => setCompare(null)}><div className="conflict-compare"><section><h3>На диске</h3><pre>{compare.content}</pre></section><section><h3>Ваш текст</h3><pre>{content}</pre></section></div><div className="modal-footer"><Button disabled={busy} onClick={() => setCompare(null)}>Продолжить редактирование</Button><Button disabled={busy} onClick={() => { setContent(compare.content); setDisk(compare); setConflict(false); setError(''); setCompare(null); }}>Принять версию с диска</Button><Button view="action" loading={busy} disabled={busy} onClick={() => void save(compare.hash)}>Сохранить мою версию</Button></div></Overlay>}
+    {(conflict || error) && <div className="conflict-banner"><span>{error || t("Файл изменился извне. Ваш текст остаётся в редакторе.")}</span><Button size="s" onClick={() => conflict ? void compareVersions() : void save() }>{conflict ? t("Сравнить версии") : t("Повторить")}</Button><Button size="s" onClick={() => props.onSaveAs(content)}>{t("Сохранить копию")}</Button></div>}
+    <div className={`document-area mode-${mode}`}><div className={`editor-pane ${mode === 'read' ? 'pane-hidden' : ''}`}>{mode === 'split' && <div className="pane-caption">MARKDOWN</div>}<Editor ref={(editor) => { documentEditor.current = editor; props.onEditor(editor); }} initialView={props.initialView} onViewChange={props.onViewChange} value={content} live={mode === 'live'} projectId={props.document.server?.id || ''} filePath={name} onChange={(text) => { latest.current = {...latest.current, content: text}; setContent(text); }} onSave={() => void saveRef.current()} onPosition={() => {}} onScroll={(ratio) => { if (preview.current && mode === 'split') preview.current.scrollTop = ratio * (preview.current.scrollHeight - preview.current.clientHeight); }} /></div>{(mode === 'split' || mode === 'read') && <div className="preview-pane">{mode === 'split' && <div className="pane-caption">{t("ПРЕДПРОСМОТР")}</div>}<div className="preview-scroll" ref={preview}><article className="markdown-body"><Markdown content={content} projectId={props.document.server?.id || ''} filePath={name} /></article></div></div>}</div>
+    <footer className="statusbar"><span>{t("Внешний файл · ")}{props.document.server ? t("локальный сервер") : t("доступ через браузер")}</span><div className="statusbar-spacer" /><span>{content.length.toLocaleString(getLanguage())}{t(" симв.")}</span><span>UTF-8</span></footer>
+    {compare && <Overlay title={t("Сравнить версии оригинала")} wide onClose={() => setCompare(null)}><div className="conflict-compare"><section><h3>{t("На диске")}</h3><pre>{compare.content}</pre></section><section><h3>{t("Ваш текст")}</h3><pre>{content}</pre></section></div><div className="modal-footer"><Button disabled={busy} onClick={() => setCompare(null)}>{t("Продолжить редактирование")}</Button><Button disabled={busy} onClick={() => { setContent(compare.content); setDisk(compare); setConflict(false); setError(''); setCompare(null); }}>{t("Принять версию с диска")}</Button><Button view="action" loading={busy} disabled={busy} onClick={() => void save(compare.hash)}>{t("Сохранить мою версию")}</Button></div></Overlay>}
   </div>;
 });

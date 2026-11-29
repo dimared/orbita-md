@@ -10,11 +10,21 @@ import {forwardRef, useEffect, useImperativeHandle, useRef} from 'react';
 
 import {assetUrl} from './api';
 import {codeLanguage, fileLanguage, highlighter} from './highlighting';
+import {getLanguage, t, useLanguage} from './i18n';
 import {EditableTableWidget, focusTableCell, TableSourceWidget, tableSourceState} from './table-editing';
 import type {EditorViewState} from './workspace';
 
 export type EditorHandle = {insert: (text: string) => void; wrap: (before: string, after?: string) => void; focusLine: (line: number) => void; focus: () => void; selectedText: () => string};
 type Props = {initialView?: EditorViewState; onViewChange?: (view: EditorViewState) => void; placeholder?: string; value: string; live: boolean; projectId: string; filePath: string; onChange: (value: string) => void; onSave: () => void; onPosition: (line: number, col: number) => void; onScroll: (ratio: number) => void};
+
+const russianEditorPhrases = {
+  Find: 'Найти', Replace: 'Заменить', next: 'далее', previous: 'назад', all: 'все',
+  'match case': 'учитывать регистр', regexp: 'регулярное выражение', 'by word': 'слово целиком',
+  replace: 'заменить', 'replace all': 'заменить все', close: 'Закрыть',
+  'Go to line': 'Перейти к строке', go: 'Перейти', 'current match': 'Текущее совпадение',
+  'on line': 'в строке', 'replaced match on line $': 'Заменено совпадение в строке $',
+  'replaced $ matches': 'Заменено совпадений: $',
+};
 
 function markdownLinkValue(value: string): string {
   return value.replace(/\\([!-/:-@\[-`{-~])/g, '$1').replace(/&(?:#[xX][\da-fA-F]+|#\d+|[a-zA-Z][a-zA-Z0-9]+);/g, (entity) => {
@@ -33,12 +43,13 @@ function webLinkURL(value: string, bare = false): string | null {
   } catch { return null; }
 }
 class OpenLinkWidget extends WidgetType {
+  private readonly locale = getLanguage();
   constructor(readonly url: string) { super(); }
-  eq(other: OpenLinkWidget) { return other.url === this.url; }
+  eq(other: OpenLinkWidget) { return this.locale === other.locale && other.url === this.url; }
   toDOM() {
     const link = document.createElement('a'); link.className = 'live-link-open'; link.contentEditable = 'false';
     link.href = this.url; link.target = '_blank'; link.rel = 'noopener noreferrer';
-    link.setAttribute('aria-label', 'Открыть в новой вкладке'); link.title = `Открыть в новой вкладке\n${this.url}`;
+    link.setAttribute('aria-label', t("Открыть в новой вкладке")); link.title = t("Открыть в новой вкладке\n{0}", this.url);
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 20 20'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
     const path = document.createElementNS(svg.namespaceURI, 'path');
@@ -61,12 +72,13 @@ class BulletWidget extends WidgetType {
   ignoreEvent() { return false; }
 }
 class CheckboxWidget extends WidgetType {
+  private readonly locale = getLanguage();
   constructor(readonly checked: boolean, readonly position: number) { super(); }
-  eq(other: CheckboxWidget) { return other.checked === this.checked && other.position === this.position; }
+  eq(other: CheckboxWidget) { return this.locale === other.locale && other.checked === this.checked && other.position === this.position; }
   toDOM(view: EditorView) {
     const input = document.createElement('input');
     input.type = 'checkbox'; input.checked = this.checked; input.className = 'live-checkbox';
-    input.setAttribute('aria-label', 'Отметить задачу');
+    input.setAttribute('aria-label', t("Отметить задачу"));
     input.addEventListener('change', () => view.dispatch({changes: {from: this.position + 1, to: this.position + 2, insert: input.checked ? 'x' : ' '}}));
     return input;
   }
@@ -86,12 +98,13 @@ class ImageWidget extends WidgetType {
   ignoreEvent() { return false; }
 }
 class RuleWidget extends WidgetType {
+  private readonly locale = getLanguage();
   constructor(readonly pos: number) { super(); }
-  eq(other: RuleWidget) { return this.pos === other.pos; }
+  eq(other: RuleWidget) { return this.locale === other.locale && this.pos === other.pos; }
   toDOM(view: EditorView) {
     const wrapper = document.createElement('div'); wrapper.className = 'live-rule';
-    const rule = document.createElement('hr'); rule.setAttribute('aria-label', 'Горизонтальный разделитель');
-    wrapper.append(rule); wrapper.title = 'Нажмите, чтобы редактировать разделитель';
+    const rule = document.createElement('hr'); rule.setAttribute('aria-label', t("Горизонтальный разделитель"));
+    wrapper.append(rule); wrapper.title = t("Нажмите, чтобы редактировать разделитель");
     wrapper.addEventListener('mousedown', (event) => {
       event.preventDefault(); view.dispatch({selection: {anchor: this.pos}}); view.focus();
     });
@@ -196,6 +209,8 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const callbacks = useRef(props); callbacks.current = props;
+  const uiLanguage = useLanguage();
+  const labels = useRef(new Compartment());
   const mode = useRef(new Compartment());
   const language = useRef(new Compartment());
   const lastValue = useRef(props.value);
@@ -224,11 +239,10 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
   useEffect(() => {
     if (!host.current) return;
     const v = new EditorView({parent: host.current, state: EditorState.create({doc: props.value, extensions: [
-      placeholder(props.placeholder || ''), history(), drawSelection(), dropCursor(), rectangularSelection(), indentOnInput(), highlightSelectionMatches(),
+      labels.current.of([]), history(), drawSelection(), dropCursor(), rectangularSelection(), indentOnInput(), highlightSelectionMatches(),
       language.current.of([]), syntaxHighlighting(highlighter), EditorView.lineWrapping,
       mode.current.of(props.live ? livePreview(props.projectId, props.filePath) : [lineNumbers(), highlightActiveLine()]),
       keymap.of([{key: 'Mod-s', run: () => { callbacks.current.onSave(); return true; }}, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
-      EditorView.contentAttributes.of({'aria-label': 'Редактор файла', spellcheck: 'false'}),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) { const text = update.state.doc.toString(); lastValue.current = text; callbacks.current.onChange(text); }
         if (update.selectionSet || update.docChanged) {
@@ -285,7 +299,14 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
   }, [props.filePath]);
   useEffect(() => {
     view.current?.dispatch({effects: mode.current.reconfigure(props.live ? livePreview(props.projectId, props.filePath) : [lineNumbers(), highlightActiveLine()])});
-  }, [props.live, props.projectId, props.filePath]);
+  }, [props.live, props.projectId, props.filePath, uiLanguage]);
+  useEffect(() => {
+    view.current?.dispatch({effects: labels.current.reconfigure([
+      EditorState.phrases.of(uiLanguage === 'ru' ? russianEditorPhrases : {}),
+      placeholder(props.placeholder || ''),
+      EditorView.contentAttributes.of({'aria-label': t("Редактор файла"), spellcheck: 'false'}),
+    ])});
+  }, [props.placeholder, uiLanguage]);
   useEffect(() => {
     const v = view.current;
     if (v && props.value !== lastValue.current) {

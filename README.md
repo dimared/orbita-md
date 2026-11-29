@@ -1,13 +1,30 @@
 # OrbitaMD
 
 [![Build](https://github.com/dimared/orbita-md/actions/workflows/build.yml/badge.svg)](https://github.com/dimared/orbita-md/actions/workflows/build.yml)
-[![v0.9.0 | 2026-11-29](https://img.shields.io/badge/v0.9.0-2026--11--29-blue)](https://github.com/dimared/orbita-md/releases/tag/v0.9.0)
-[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Downloads | macOS · Windows · Linux](https://img.shields.io/badge/Downloads-macOS_%C2%B7_Windows_%C2%B7_Linux-orange)](https://github.com/dimared/orbita-md/releases/latest)
+[![v0.9.0 | 2026-11-29](https://img.shields.io/badge/v0.9.0-2026--11--29-blue?style=plastic)](https://github.com/dimared/orbita-md/releases/tag/v0.9.0)
+[![License](https://img.shields.io/badge/license-MIT-green?style=plastic)](LICENSE)
+[![Downloads | macOS · Windows · Linux](https://img.shields.io/badge/Downloads-macOS_%C2%B7_Windows_%C2%B7_Linux-orange?style=plastic&logo=github&logoColor=white)](https://github.com/dimared/orbita-md/releases/latest)
 
-`Languages` | <span title="English documentation">EN</span> <span title="Russian interface">RU</span>
+`Languages` | EN · RU
 
-OrbitaMD is a local Markdown editor that runs in your browser. Open a folder, edit in Live Preview or side by side with the source, search your notes, and commit or sync with Git. Your notes stay ordinary files on disk.
+OrbitaMD is a local Markdown editor that runs in your browser. Open a folder on your computer and start writing. Your notes stay ordinary files on disk.
+
+![OrbitaMD’s start screen in the Default black theme](docs/screenshots/welcome.jpg)
+
+## Features
+
+- **Four editor modes.** Write in Live Preview, edit the Markdown source, open a side-by-side preview, or switch to reading mode.
+- **Visual tables.** Edit cells directly, move between them with Tab, add or remove rows and columns, and change column alignment. The result is a regular Markdown table.
+- **Projects and loose files.** Search a folder, move and rename notes, or open an external file in its own tab alongside the project. Paste or drop an image to save it next to the note.
+- **Git in the sidebar.** Review diffs, stage changes, switch branches, commit, pull and push. For automatic sync, choose whether to commit staged changes or all changes, then enable push or fast-forward pull as needed.
+- **Themes and interface scale.** Choose a light or dark palette, follow the system appearance, and adjust the size of text and controls together.
+- **Local startup.** Start the server at login on macOS, Windows or Linux. Choose whether it also opens a browser tab.
+
+In the current source build, open **Settings** (the gear in the left rail) and choose **Interface language → English** or **Русский**. The browser remembers the choice for this local address. The v0.9.0 binaries use the Russian interface.
+
+| Git sidebar | Editing a table in Live Preview |
+| --- | --- |
+| ![Git sidebar with one outgoing commit, a staged file and an untracked note](docs/screenshots/git.jpg) | ![An active time cell with row, column and alignment controls above the table](docs/screenshots/table.jpg) |
 
 ## Install a binary
 
@@ -44,3 +61,5 @@ The portable launcher keeps project settings and the Git journal in the user's c
 ## Maintainers
 
 Set the version in `package.json`, update the release badges and download links above, and push the matching `vX.Y.Z` tag. GitHub Actions builds the frontend once, packages four platforms and publishes the ZIPs and `SHA256SUMS` together. Regular pushes and pull requests run the frontend build. [Build workflow](.github/workflows/build.yml)
+
+The screenshots in `docs/screenshots/` are refreshed manually using the English interface and the Default black theme.

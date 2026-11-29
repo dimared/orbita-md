@@ -1,3 +1,5 @@
+import {getLanguage, serverMessage, t} from './i18n';
+
 let csrfToken = '';
 export class ApiError extends Error {
   status: number;
@@ -12,7 +14,7 @@ export async function initialize() {
 export async function api<T = any>(route: string, options: RequestInit = {}, renew = true): Promise<T> {
   const res = await fetch(`/api${route}`, {
     ...options,
-    headers: {'Content-Type': 'application/json', 'X-Orbita-MD-Token': csrfToken, ...options.headers},
+    headers: {'Content-Type': 'application/json', 'X-Orbita-MD-Token': csrfToken, 'Accept-Language': getLanguage(), ...options.headers},
   });
   let data: any;
   try { data = await res.json(); }
@@ -20,13 +22,13 @@ export async function api<T = any>(route: string, options: RequestInit = {}, ren
     // Aborting a request can also interrupt its response body after fetch resolved.
     // Propagate cancellation so consumers never mistake an error object for data.
     if (error.name === 'AbortError' || options.signal?.aborted) throw error;
-    throw new ApiError('Сервер вернул неожиданный ответ. Обновите страницу.', 502);
+    throw new ApiError(t("Сервер вернул неожиданный ответ. Обновите страницу."), 502);
   }
   if (renew && res.status === 403 && data.error === 'Обновите страницу и повторите действие.') {
     await initialize();
     return api<T>(route, options, false);
   }
-  if (!res.ok) throw new ApiError(data.error || 'Не удалось выполнить запрос.', res.status, data.fallback);
+  if (!res.ok) throw new ApiError(serverMessage(data.error || '') || t("Не удалось выполнить запрос."), res.status, data.fallback);
   return data;
 }
 export function send<T = any>(route: string, body: unknown, method = 'POST') {
