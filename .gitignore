@@ -1,0 +1,27 @@
+node_modules/
+dist/
+.orbita-md-data/
+.sites-runtime/
+*.log
+.desktop-build/
+*.app/
+
+# Data from installations before the rename
+.folio-data/
+
+# Local installs, private configuration and build outputs
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.pem
+*.key
+.npmrc
+.vscode/
+.idea/
+*.zip
+release-out/
+.folio-trash/
+__pycache__/
+
+.pnpm-store/

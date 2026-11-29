@@ -1,0 +1,5 @@
+allowBuilds:
+  esbuild: true
+enableGlobalVirtualStore: false
+onlyBuiltDependencies:
+  - esbuild
