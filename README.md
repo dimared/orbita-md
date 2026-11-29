@@ -5,20 +5,20 @@
 [![Release date](https://img.shields.io/badge/released-2026--11--29-lightgrey)](https://github.com/dimared/orbita-md/releases/tag/v0.9.0)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![Download binaries](https://img.shields.io/badge/download-binaries-orange)](https://github.com/dimared/orbita-md/releases/latest)
-![Languages](https://img.shields.io/badge/UI-RU%20%7C%20docs%20EN-grey)
+![Interface language: Russian](https://img.shields.io/badge/interface-Russian-grey)
 
-OrbitaMD is a local Markdown editor that runs in your browser. Open a folder, edit in Live Preview or side by side with the source, search your notes, and commit or sync with Git. Your notes stay ordinary files on disk. The interface is in Russian and handles Unicode text in any language.
+OrbitaMD is a local Markdown editor that runs in your browser. Open a folder, edit in Live Preview or side by side with the source, search your notes, and commit or sync with Git. Your notes stay ordinary files on disk.
 
 ## Install a binary
 
 Download the ZIP for your computer from [GitHub Releases](https://github.com/dimared/orbita-md/releases/latest). Extract the **whole archive** into a folder you own and keep its contents together. Node.js is bundled. Install Git separately to use version control.
 
-| System | ZIP suffix | Start from the extracted folder |
+| Download | Processor | Run |
 | --- | --- | --- |
-| macOS, Apple Silicon | `darwin-arm64.zip` | `./OrbitaMD` |
-| macOS, Intel | `darwin-x64.zip` | `./OrbitaMD` |
-| Windows, Intel/AMD 64-bit | `win32-x64.zip` | Double-click `OrbitaMD.exe` |
-| Linux, Intel/AMD 64-bit (glibc) | `linux-x64.zip` | `./OrbitaMD` |
+| [macOS](https://github.com/dimared/orbita-md/releases/download/v0.9.0/orbita-md-0.9.0-darwin-arm64.zip) | Apple Silicon | `./OrbitaMD` |
+| [macOS](https://github.com/dimared/orbita-md/releases/download/v0.9.0/orbita-md-0.9.0-darwin-x64.zip) | Intel | `./OrbitaMD` |
+| [Windows](https://github.com/dimared/orbita-md/releases/download/v0.9.0/orbita-md-0.9.0-win32-x64.zip) | Intel/AMD 64-bit | `OrbitaMD.exe` |
+| [Linux (glibc)](https://github.com/dimared/orbita-md/releases/download/v0.9.0/orbita-md-0.9.0-linux-x64.zip) | Intel/AMD 64-bit | `./OrbitaMD` |
 
 The launcher starts the server on loopback and opens your browser. Keep it running while editing. If port 8080 is already in use, stop the other instance or set the `PORT` environment variable. Linux native file dialogs use Zenity or KDialog, and trash uses GIO. The macOS and Windows packages do not carry a publisher certificate.
 
@@ -43,4 +43,4 @@ The portable launcher keeps project settings and the Git journal in the user's c
 
 ## Maintainers
 
-Set the version in `package.json`, update the release badges above, and push the matching `vX.Y.Z` tag. GitHub Actions builds the frontend once, packages four platforms and publishes the ZIPs and `SHA256SUMS` together. Regular pushes and pull requests run the frontend build. [Build workflow](.github/workflows/build.yml)
+Set the version in `package.json`, update the release badges and download links above, and push the matching `vX.Y.Z` tag. GitHub Actions builds the frontend once, packages four platforms and publishes the ZIPs and `SHA256SUMS` together. Regular pushes and pull requests run the frontend build. [Build workflow](.github/workflows/build.yml)
