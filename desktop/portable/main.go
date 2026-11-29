@@ -14,10 +14,13 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -163,7 +166,55 @@ func probe(port, id, v string) bool {
 	var h struct{ App, Instance, Version string }
 	return json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&h) == nil && h.App == "orbita-md" && h.Instance == id && h.Version == v
 }
-func run(exe, root string) error {
+
+// The signed macOS bundle stays read-only. Use the same version store and
+// rollback path as portable installations, under the user's Application Support.
+func setupBundle(data, resources string) (string, string, error) {
+	seed, err := versionFile(resources, "current")
+	if err != nil {
+		return "", "", err
+	}
+	root := filepath.Join(data, "runtime-"+runtime.GOARCH)
+	if _, err = os.Stat(root); os.IsNotExist(err) {
+		if err = os.MkdirAll(data, 0700); err != nil {
+			return "", "", err
+		}
+		stage, err := os.MkdirTemp(data, ".runtime-")
+		if err != nil {
+			return "", "", err
+		}
+		defer os.RemoveAll(stage)
+		if err = os.Mkdir(filepath.Join(stage, "versions"), 0700); err != nil {
+			return "", "", err
+		}
+		if err = unpack(stage, filepath.Join(resources, "runtime.zip"), seed); err != nil {
+			return "", "", err
+		}
+		if err = os.WriteFile(filepath.Join(stage, "current"), []byte(seed+"\n"), 0600); err != nil {
+			return "", "", err
+		}
+		if err = os.Rename(stage, root); err != nil {
+			if _, other := versionFile(root, "current"); other != nil {
+				return "", "", err
+			}
+		}
+	} else if err != nil {
+		return "", "", err
+	}
+	return root, seed, nil
+}
+func newerVersion(a, b string) bool {
+	left, right := strings.Split(a, "."), strings.Split(b, ".")
+	for i := range left {
+		x, _ := strconv.Atoi(left[i])
+		y, _ := strconv.Atoi(right[i])
+		if x != y {
+			return x > y
+		}
+	}
+	return false
+}
+func run(exe, root, seed, resources, data string) error {
 	v, e := versionFile(root, "current")
 	if e != nil {
 		return e
@@ -172,15 +223,13 @@ func run(exe, root string) error {
 	if port == "" {
 		port = "8080"
 	}
-	data := os.Getenv("ORBITA_MD_DATA_DIR")
-	if data == "" {
-		base, e := os.UserConfigDir()
-		if e != nil {
+	var previous string
+	if seed != "" && newerVersion(seed, v) {
+		if e = unpack(root, filepath.Join(resources, "runtime.zip"), seed); e != nil {
 			return e
 		}
-		data = filepath.Join(base, "OrbitaMD")
+		previous, v = v, seed
 	}
-	var previous string
 	for {
 		dir := filepath.Join(root, "versions", v)
 		id := make([]byte, 16)
@@ -201,6 +250,9 @@ func run(exe, root string) error {
 		cmd.Stdout = os.Stdout
 		cmd.Stderr = os.Stderr
 		cmd.Env = append(os.Environ(), "ORBITA_MD_DATA_DIR="+data, "ORBITA_LAUNCHER="+exe, "ORBITA_INSTANCE="+instance)
+		if seed != "" {
+			cmd.Env = append(cmd.Env, "ORBITA_RUNTIME_DIR="+root, "ORBITA_MAC_APP="+filepath.Join(filepath.Dir(exe), "OrbitaMD"))
+		}
 		e = cmd.Start()
 		if e != nil {
 			if previous != "" {
@@ -212,7 +264,20 @@ func run(exe, root string) error {
 			return e
 		}
 		done := make(chan error, 1)
-		go func() { done <- cmd.Wait() }()
+		stopped := make(chan struct{})
+		if seed != "" {
+			signals := make(chan os.Signal, 1)
+			signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+			go func() {
+				defer signal.Stop(signals)
+				select {
+				case <-signals:
+					_ = cmd.Process.Signal(syscall.SIGTERM)
+				case <-stopped:
+				}
+			}()
+		}
+		go func() { result := cmd.Wait(); close(stopped); done <- result }()
 		if previous != "" {
 			healthy := false
 			deadline := time.Now().Add(45 * time.Second)
@@ -277,10 +342,26 @@ func main() {
 		log.Fatal(e)
 	}
 	root := filepath.Dir(exe)
+	data := os.Getenv("ORBITA_MD_DATA_DIR")
+	if data == "" {
+		base, err := os.UserConfigDir()
+		if err != nil {
+			log.Fatal(err)
+		}
+		data = filepath.Join(base, "OrbitaMD")
+	}
+	var seed, resources string
+	if runtime.GOOS == "darwin" && filepath.Base(exe) == "orbita-runtime" {
+		resources = filepath.Join(root, "..", "Resources")
+		root, seed, e = setupBundle(data, resources)
+		if e != nil {
+			log.Fatal(e)
+		}
+	}
 	if len(os.Args) == 4 && os.Args[1] == "--unpack" {
 		e = unpack(root, os.Args[2], os.Args[3])
 	} else {
-		e = run(exe, root)
+		e = run(exe, root, seed, resources, data)
 	}
 	if e != nil {
 		fmt.Fprintln(os.Stderr, e)

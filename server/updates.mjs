@@ -95,7 +95,7 @@ export function registerUpdates({app, version, busy, restart, fail}) {
     if (!launcher || !prepared || req.body.version !== prepared || restarting) fail(409,'Обновление не готово.');
     if (busy()) fail(409,'Дождитесь завершения операций с файлами и Git.');
     restarting = true;
-    try { await fs.writeFile(path.join(path.dirname(launcher),'pending'),prepared+'\n',{mode:0o600}); }
+    try { await fs.writeFile(path.join(process.env.ORBITA_RUNTIME_DIR || path.dirname(launcher),'pending'),prepared+'\n',{mode:0o600}); }
     catch (error) { restarting=false; throw error; }
     res.on('finish', restart); res.json({ok:true});
   });

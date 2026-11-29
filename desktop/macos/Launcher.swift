@@ -3,8 +3,8 @@ import Darwin
 import Foundation
 
 struct Configuration: Decodable {
-    let projectRoot: String
-    let nodePath: String
+    let projectRoot: String?
+    let nodePath: String?
     let port: Int
 }
 
@@ -27,12 +27,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let session = URLSession(configuration: .ephemeral)
     private let quietLaunch = CommandLine.arguments.contains("--no-open")
 
-    private var root: URL { URL(fileURLWithPath: configuration!.projectRoot, isDirectory: true) }
-    private var browserURL: URL { URL(string: "http://orbita.localhost:\(configuration!.port)/")! }
+    private let autostart = CommandLine.arguments.contains("--autostart")
+    private var sourceRoot: URL? { configuration?.projectRoot.map { URL(fileURLWithPath: $0, isDirectory: true) } }
+    private var port: Int { Int(ProcessInfo.processInfo.environment["PORT"] ?? "") ?? configuration!.port }
+    private var dataFolder: URL {
+        if let override = ProcessInfo.processInfo.environment["ORBITA_MD_DATA_DIR"] {
+            return URL(fileURLWithPath: override, isDirectory: true)
+        }
+        if let root = sourceRoot {
+            let legacy = root.appendingPathComponent(".folio-data")
+            return FileManager.default.fileExists(atPath: legacy.path) ? legacy : root.appendingPathComponent(".orbita-md-data")
+        }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("OrbitaMD")
+    }
+    private var browserURL: URL { URL(string: "http://orbita.localhost:\(port)/")! }
     private var logURL: URL {
-        let legacy = root.appendingPathComponent(".folio-data", isDirectory: true)
-        let data = FileManager.default.fileExists(atPath: legacy.path) ? legacy : root.appendingPathComponent(".orbita-md-data", isDirectory: true)
-        return data.appendingPathComponent("launcher.log")
+        return dataFolder.appendingPathComponent("launcher.log")
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -43,13 +53,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             configuration = try JSONDecoder().decode(Configuration.self, from: Data(contentsOf: url))
             initialLaunchHandled = true
-            openEditor(openBrowser: !quietLaunch)
+            openEditor(openBrowser: !quietLaunch && !autostart)
         } catch { showError(error) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if initialLaunchHandled { openEditor(openBrowser: true) }
         return false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if sourceRoot == nil, serverProcess?.isRunning == true { serverProcess?.terminate() }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -108,7 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func probe() async -> ServerState {
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(configuration!.port)/api/health")!)
+        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/api/health")!)
         request.timeoutInterval = 1
         request.cachePolicy = .reloadIgnoringLocalCacheData
         do {
@@ -124,27 +138,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch await probe() {
         case .ready: return
         case .occupied:
-            throw LauncherError.message("Порт \(configuration!.port) занят другим приложением или старой версией сервера. Остановите прежний сервер и нажмите значок OrbitaMD ещё раз. Чужие процессы не останавливаются автоматически.")
+            throw LauncherError.message("Порт \(port) занят другим приложением или старой версией сервера. Остановите прежний сервер и нажмите значок OrbitaMD ещё раз. Чужие процессы не останавливаются автоматически.")
         case .absent: break
         }
-        guard FileManager.default.fileExists(atPath: root.appendingPathComponent("server/index.mjs").path) else {
-            throw LauncherError.message("Папка проекта перемещена или удалена: \(root.path). Пересоберите лаунчер из новой папки командой pnpm app:macos.")
-        }
         if serverProcess?.isRunning != true {
-            guard FileManager.default.isExecutableFile(atPath: configuration!.nodePath) else {
-                throw LauncherError.message("Не найден Node.js: \(configuration!.nodePath). Установите Node.js 22.12+ и пересоберите лаунчер.")
+            let executable: URL
+            var arguments = [autostart ? "--autostart" : "--no-open"]
+            if let root = sourceRoot, let node = configuration?.nodePath {
+                executable = URL(fileURLWithPath: node)
+                let script = root.appendingPathComponent("server/index.mjs")
+                guard FileManager.default.fileExists(atPath: script.path) else {
+                    throw LauncherError.message("Папка проекта перемещена или удалена: \(root.path)")
+                }
+                arguments.insert(script.path, at: 0)
+            } else {
+                executable = Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("orbita-runtime")
             }
             try FileManager.default.createDirectory(at: logURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             let log = try appendLog()
             let process = Process()
-            process.executableURL = URL(fileURLWithPath: configuration!.nodePath)
-            process.arguments = [root.appendingPathComponent("server/index.mjs").path, "--no-open"]
+            process.executableURL = executable
+            process.arguments = arguments
             // Server paths are absolute. Avoid Node's initial getcwd() traversing
             // Documents before macOS has resolved the application's file access.
             process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
             var environment = ProcessInfo.processInfo.environment
-            environment["PORT"] = String(configuration!.port)
-            environment["PATH"] = ([URL(fileURLWithPath: configuration!.nodePath).deletingLastPathComponent().path, "/opt/homebrew/bin", "/usr/local/bin", environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"]).joined(separator: ":")
+            environment["PORT"] = String(port)
+            environment["ORBITA_MD_DATA_DIR"] = dataFolder.path
+            environment["PATH"] = ([executable.deletingLastPathComponent().path, "/opt/homebrew/bin", "/usr/local/bin", environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"]).joined(separator: ":")
             process.environment = environment
             process.standardInput = FileHandle.nullDevice
             process.standardOutput = log
@@ -158,7 +179,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         while Date() < deadline {
             switch await probe() {
             case .ready: return
-            case .occupied: throw LauncherError.message("Порт \(configuration!.port) занят другим приложением.")
+            case .occupied: throw LauncherError.message("Порт \(port) занят другим приложением.")
             case .absent: break
             }
             if serverProcess?.isRunning == false {
@@ -185,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let safari = id == "com.apple.Safari" || id == "com.apple.SafariTechnologyPreview"
         let chromium = ["com.google.Chrome", "com.google.Chrome.beta", "com.google.Chrome.canary", "org.chromium.Chromium", "com.microsoft.edgemac", "com.brave.Browser", "ru.yandex.desktop.yandex-browser"].contains(id)
         guard safari || chromium else { return false }
-        let origins = ["orbita.localhost", "orbita-md.localhost", "folio.localhost", "127.0.0.1", "localhost"].map { "http://\($0):\(configuration!.port)/" }
+        let origins = ["orbita.localhost", "orbita-md.localhost", "folio.localhost", "127.0.0.1", "localhost"].map { "http://\($0):\(port)/" }
         let conditions = origins.map { "pageURL starts with \"\($0)\"" }.joined(separator: " or ")
         let selectTab = safari ? "set current tab of browserWindow to browserTab" : "set active tab index of browserWindow to tabNumber"
         let unminimize = safari ? "set miniaturized of browserWindow to false" : "set minimized of browserWindow to false"

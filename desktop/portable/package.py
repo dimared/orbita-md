@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
@@ -52,3 +53,10 @@ with tempfile.TemporaryDirectory() as temp:
             if p.is_file():
                 archive.write(p,p.relative_to(stage))
     print(asset.name,hashlib.sha256(asset.read_bytes()).hexdigest())
+    if platform == 'darwin':
+        bundle = stage/'OrbitaMD.app'
+        subprocess.run([sys.executable, str(root/'desktop/macos/build-app.py'),
+                        '--portable-zip', str(asset), '--output', str(bundle)], check=True)
+        subprocess.run(['codesign', '--verify', '--deep', '--strict', str(bundle)], check=True)
+        app_zip = out/f'orbita-md-{version}-macos-{arch}-app.zip'
+        subprocess.run(['ditto', '-c', '-k', '--norsrc', '--keepParent', str(bundle), str(app_zip)], check=True)

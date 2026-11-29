@@ -1,7 +1,7 @@
 # OrbitaMD
 
 [![Build](https://github.com/dimared/orbita-md/actions/workflows/build.yml/badge.svg)](https://github.com/dimared/orbita-md/actions/workflows/build.yml)
-[![v0.9.0 | 2026-11-29](https://img.shields.io/badge/v0.9.0-2026--11--29-blue?style=plastic)](https://github.com/dimared/orbita-md/releases/tag/v0.9.0)
+[![v0.9.1 | 2026-11-29](https://img.shields.io/badge/v0.9.1-2026--11--29-blue?style=plastic)](https://github.com/dimared/orbita-md/releases/tag/v0.9.1)
 [![License](https://img.shields.io/badge/license-MIT-green?style=plastic)](LICENSE)
 [![Downloads | macOS · Windows · Linux](https://img.shields.io/badge/Downloads-macOS_%C2%B7_Windows_%C2%B7_Linux-orange?style=plastic&logo=github&logoColor=white)](https://github.com/dimared/orbita-md/releases/latest)
 
@@ -20,7 +20,7 @@ OrbitaMD is a local Markdown editor that runs in your browser. Open a folder on 
 - **Themes and interface scale.** Choose a light or dark palette, follow the system appearance, and adjust the size of text and controls together.
 - **Local startup.** Start the server at login on macOS, Windows or Linux. Choose whether it also opens a browser tab.
 
-In the current source build, open **Settings** (the gear in the left rail) and choose **Interface language → English** or **Русский**. The browser remembers the choice for this local address. The v0.9.0 binaries use the Russian interface.
+Open **Settings** (the gear in the left rail) and choose **Interface language → English** or **Русский**. The browser remembers the choice for this local address.
 
 | Git sidebar | Editing a table in Live Preview |
 | --- | --- |
@@ -28,14 +28,18 @@ In the current source build, open **Settings** (the gear in the left rail) and c
 
 ## Install a binary
 
-Download the ZIP for your computer from [GitHub Releases](https://github.com/dimared/orbita-md/releases/latest). Extract the **whole archive** into a folder you own and keep its contents together. Node.js is bundled. Install Git separately to use version control.
+**macOS.** Download the app ZIP for your Mac, unzip it and drag **OrbitaMD.app** to **Applications**. Open it from Finder or the Dock. The app includes Node.js. You can enable **Start at login** in Settings.
+
+**Portable editions.** Extract the whole ZIP into a writable folder, keep its contents together and run the launcher below. All editions use your system Git for version control. [All downloads and source archives](https://github.com/dimared/orbita-md/releases/latest)
 
 | Download | Processor | Run |
 | --- | --- | --- |
-| [macOS](https://github.com/dimared/orbita-md/releases/download/v0.9.0/orbita-md-0.9.0-darwin-arm64.zip) | Apple Silicon | `./OrbitaMD` |
-| [macOS](https://github.com/dimared/orbita-md/releases/download/v0.9.0/orbita-md-0.9.0-darwin-x64.zip) | Intel | `./OrbitaMD` |
-| [Windows](https://github.com/dimared/orbita-md/releases/download/v0.9.0/orbita-md-0.9.0-win32-x64.zip) | Intel/AMD 64-bit | `OrbitaMD.exe` |
-| [Linux (glibc)](https://github.com/dimared/orbita-md/releases/download/v0.9.0/orbita-md-0.9.0-linux-x64.zip) | Intel/AMD 64-bit | `./OrbitaMD` |
+| [macOS app](https://github.com/dimared/orbita-md/releases/download/v0.9.1/orbita-md-0.9.1-macos-arm64-app.zip) | Apple Silicon | Open `OrbitaMD.app` |
+| [macOS app](https://github.com/dimared/orbita-md/releases/download/v0.9.1/orbita-md-0.9.1-macos-x64-app.zip) | Intel | Open `OrbitaMD.app` |
+| [macOS portable](https://github.com/dimared/orbita-md/releases/download/v0.9.1/orbita-md-0.9.1-darwin-arm64.zip) | Apple Silicon | `./OrbitaMD` |
+| [macOS portable](https://github.com/dimared/orbita-md/releases/download/v0.9.1/orbita-md-0.9.1-darwin-x64.zip) | Intel | `./OrbitaMD` |
+| [Windows](https://github.com/dimared/orbita-md/releases/download/v0.9.1/orbita-md-0.9.1-win32-x64.zip) | Intel/AMD 64-bit | `OrbitaMD.exe` |
+| [Linux (glibc)](https://github.com/dimared/orbita-md/releases/download/v0.9.1/orbita-md-0.9.1-linux-x64.zip) | Intel/AMD 64-bit | `./OrbitaMD` |
 
 The launcher starts the server on loopback and opens your browser. Keep it running while editing. If port 8080 is already in use, stop the other instance or set the `PORT` environment variable. Linux native file dialogs use Zenity or KDialog, and trash uses GIO. The macOS and Windows packages do not carry a publisher certificate.
 
@@ -56,10 +60,12 @@ Open [localhost:8080](http://localhost:8080). For live development, run `pnpm de
 
 A small version button appears when a newer stable release is available. In a binary installation, confirm to download the matching archive, check its SHA-256 against GitHub's release metadata, save your open files and restart. The launcher checks the new server before switching versions and cleaning up the previous runtime. Source checkouts link to the release. For **private** releases, sign in with the GitHub CLI (`gh auth login`) using an account with repository read access. Public releases need no account.
 
+The macOS app installs editor and server updates in the user's Application Support directory. Finder shows the version of the installed Dock launcher. The editor shows its own running version.
+
 The portable launcher keeps project settings and the Git journal in the user's configuration directory under `OrbitaMD`. Browser settings belong to the local origin. Reuse the same hostname and port to restore your tabs.
 
 ## Maintainers
 
-Set the version in `package.json`, update the release badges and download links above, and push the matching `vX.Y.Z` tag. GitHub Actions builds the frontend once, packages four platforms and publishes the ZIPs and `SHA256SUMS` together. Regular pushes and pull requests run the frontend build. [Build workflow](.github/workflows/build.yml)
+Set the version in `package.json`, update the release badges and download links above, and push the matching `vX.Y.Z` tag. GitHub Actions builds the frontend once, produces four portable ZIPs and two macOS app ZIPs, then publishes them and `SHA256SUMS` together. Regular pushes and pull requests run the frontend build. [Build workflow](.github/workflows/build.yml)
 
 The screenshots in `docs/screenshots/` are refreshed manually using the English interface and the Default black theme.

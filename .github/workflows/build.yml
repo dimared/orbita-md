@@ -80,13 +80,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd assets
-          [[ $(ls -1 *.zip | wc -l) -eq 4 ]]
+          [[ $(ls -1 *.zip | wc -l) -eq 6 ]]
           sha256sum *.zip > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "OrbitaMD $GITHUB_REF_NAME" --generate-notes
           prefix="orbita-md-${GITHUB_REF_NAME#v}"
           gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            "$prefix-darwin-arm64.zip#macOS · Apple Silicon (ZIP)" \
-            "$prefix-darwin-x64.zip#macOS · Intel (ZIP)" \
+            "$prefix-macos-arm64-app.zip#macOS · Apple Silicon (.app)" \
+            "$prefix-macos-x64-app.zip#macOS · Intel (.app)" \
+            "$prefix-darwin-arm64.zip#macOS · Apple Silicon (portable)" \
+            "$prefix-darwin-x64.zip#macOS · Intel (portable)" \
             "$prefix-win32-x64.zip#Windows · x64 (ZIP)" \
             "$prefix-linux-x64.zip#Linux · x64 (ZIP)" SHA256SUMS
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest

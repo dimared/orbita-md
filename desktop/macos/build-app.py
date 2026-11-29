@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from zipfile import ZipFile
 import platform
 import plistlib
 import shutil
@@ -13,6 +14,7 @@ import sys
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--output', type=Path, default=root.parent / 'OrbitaMD.app')
+parser.add_argument('--portable-zip', type=Path, help='Embed the matching portable release for a standalone .app')
 parser.add_argument('--port', type=int, default=int(os.environ.get('PORT', '8080')))
 arguments = parser.parse_args()
 if sys.platform != 'darwin':
@@ -26,7 +28,7 @@ node = str(Path(node).resolve())
 version = subprocess.check_output([node, '--version'], text=True).strip().lstrip('v')
 if tuple(int(value) for value in version.split('.')[:2]) < (22, 12):
     parser.error('Нужен Node.js 22.12 или новее.')
-if not (root / 'dist/index.html').is_file() or not (root / 'node_modules/express').exists():
+if not arguments.portable_zip and (not (root / 'dist/index.html').is_file() or not (root / 'node_modules/express').exists()):
     parser.error('Сначала выполните pnpm install и pnpm build.')
 output = arguments.output.expanduser().absolute()
 if output.suffix != '.app':
@@ -70,11 +72,26 @@ info = {
     'NSHumanReadableCopyright': 'OrbitaMD — локальный редактор Markdown',
 }
 (staging / 'Contents/Info.plist').write_bytes(plistlib.dumps(info))
-(resources / 'launcher.json').write_text(json.dumps({'projectRoot': str(root), 'nodePath': node, 'port': arguments.port}, indent=2) + '\n')
+config = {'port': arguments.port}
+if arguments.portable_zip:
+    with ZipFile(arguments.portable_zip) as archive:
+        if archive.read('current').decode().strip() != package['version']:
+            parser.error('Portable runtime and app versions must match.')
+        helper = macos / 'orbita-runtime'
+        with archive.open('OrbitaMD') as source, helper.open('wb') as target:
+            shutil.copyfileobj(source, target)
+        helper.chmod(0o755)
+        subprocess.run(['codesign', '--force', '--sign', '-', '--timestamp=none', str(helper)], check=True)
+    shutil.copyfile(arguments.portable_zip, resources / 'runtime.zip')
+    (resources / 'current').write_text(package['version'] + '\n')
+else:
+    config.update(projectRoot=str(root), nodePath=node)
+(resources / 'launcher.json').write_text(json.dumps(config, indent=2) + '\n')
 subprocess.run(['codesign', '--force', '--sign', '-', '--timestamp=none', str(staging)], check=True)
 output.parent.mkdir(parents=True, exist_ok=True)
 if output.exists():
     shutil.rmtree(output)
 shutil.move(str(staging), str(output))
 print(f'Готово: {output}')
-print('Лаунчер использует эту папку проекта и установленный Node.js; их нужно оставить на месте.')
+if not arguments.portable_zip:
+    print('Лаунчер использует эту папку проекта и установленный Node.js; их нужно оставить на месте.')

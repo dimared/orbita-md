@@ -28,7 +28,7 @@ export async function startupSettings({appRoot, dataDir, port}) {
   }
   async function writeEntry() {
     const script = path.join(appRoot, 'server', 'index.mjs');
-    const launcher = process.env.ORBITA_LAUNCHER;
+    const launcher = process.env.ORBITA_MAC_APP || process.env.ORBITA_LAUNCHER;
     const executable = launcher || process.execPath;
     const args = launcher ? ['--autostart'] : [script, '--autostart'];
     const cwd = launcher ? path.dirname(launcher) : appRoot;
