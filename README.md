@@ -4,8 +4,9 @@
 [![Release](https://img.shields.io/badge/release-v0.9.0-blue)](https://github.com/dimared/orbita-md/releases/tag/v0.9.0)
 [![Release date](https://img.shields.io/badge/released-2026--11--29-lightgrey)](https://github.com/dimared/orbita-md/releases/tag/v0.9.0)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Download binaries](https://img.shields.io/badge/download-binaries-orange)](https://github.com/dimared/orbita-md/releases/latest)
-![Interface language: Russian](https://img.shields.io/badge/interface-Russian-grey)
+[![Downloads: binaries and source](https://img.shields.io/badge/Downloads-binaries_%26_source-orange)](https://github.com/dimared/orbita-md/releases/latest)
+
+`Languages` | <span title="English documentation">EN</span> <span title="Russian interface">RU</span>
 
 OrbitaMD is a local Markdown editor that runs in your browser. Open a folder, edit in Live Preview or side by side with the source, search your notes, and commit or sync with Git. Your notes stay ordinary files on disk.
 
