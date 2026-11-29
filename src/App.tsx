@@ -2,7 +2,7 @@ import {ArrowRight, ArrowUpRightFromSquare, ArrowsRotateRight, Check, ChevronDow
 import {Button, Icon, Loader, Select, Switch, TextInput, ThemeProvider} from '@gravity-ui/uikit';
 import {useCallback, useEffect, useRef, useState} from 'react';
 
-import {api, ApiError, initialize, query, send} from './api';
+import {api, ApiError, query, send} from './api';
 import {AttachmentDialog} from './AttachmentDialog';
 import {BrandMark} from './BrandMark';
 import {Breadcrumbs} from './Breadcrumbs';
@@ -25,6 +25,7 @@ import {serverMessage, setLanguage, t, useLanguage} from './i18n';
 import {Markdown} from './Markdown';
 import {getTheme, normalizeTheme, preferredTheme, themeCss, themes} from './themes';
 import type {BufferFile, GitOperation, GitStatus, Mode, Project} from './types';
+import {subscribeToProject} from './project-events';
 import {ReleaseUpdate} from './ReleaseUpdate';
 import {APP_VERSION} from './version';
 import {externalSnapshot, readWorkspace, rememberHandle, restoreHandle, writeWorkspace} from './workspace';
@@ -274,7 +275,6 @@ export function App() {
   useEffect(() => {
     void (async () => {
       try {
-        await initialize();
         const state = await api<{projects: Project[]; files: Project[]; lastProjectId: string | null}>('/projects');
         setProjects(state.projects);
         const requested = new URL(location.href).searchParams.get('project');
@@ -520,10 +520,8 @@ export function App() {
   function revealFolder(path: string) { setSidebar('files'); setTreeReveal({path, sequence: ++treeSequence.current}); }
   useEffect(() => {
     if (!project) return;
-    const events = new EventSource(`/api/events?${query({project: project.id})}`);
     let treeTimer: ReturnType<typeof setTimeout>;
-    events.onmessage = (event) => {
-      const change = JSON.parse(event.data);
+    const unsubscribe = subscribeToProject(project.id, (change) => {
       if (change.kind === 'git-progress') {
         if (['auto-commit', 'auto-pull'].includes(change.action) && projectRef.current?.id === project.id) {
           setAutoOperation(change);
@@ -539,11 +537,11 @@ export function App() {
       if (change.kind === 'branch-change') void afterBranchChangeRef.current().catch((error) => notify(error.message, true));
       else if (change.kind === 'git') buffersRef.current.forEach((b) => void syncFileRef.current(b.path));
       clearTimeout(treeTimer); treeTimer = setTimeout(() => { setEpoch((n) => n + 1); void refreshGit(); }, 400);
-    };
+    });
     const onFocus = () => { void refreshGit(); buffersRef.current.forEach((b) => void syncFileRef.current(b.path)); };
     const poll = setInterval(() => { if (!document.hidden) void refreshGit(); }, 15000);
     window.addEventListener('focus', onFocus);
-    return () => { events.close(); clearTimeout(treeTimer); clearInterval(poll); window.removeEventListener('focus', onFocus); };
+    return () => { unsubscribe(); clearTimeout(treeTimer); clearInterval(poll); window.removeEventListener('focus', onFocus); };
   }, [project?.id]);
 
   async function selectProject(p: Project) {

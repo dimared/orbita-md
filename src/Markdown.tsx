@@ -1,11 +1,18 @@
 import {highlightTree} from '@lezer/highlight';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import {assetUrl} from './api';
+import {loadAssetImage} from './asset-image';
 import {codeLanguage, highlighter} from './highlighting';
+
+function MarkdownImage({url, alt}: {url: string; alt: string}) {
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => loadAssetImage(ref.current!, url), [url]);
+  return <img ref={ref} alt={alt} loading="lazy" />;
+}
 
 function HighlightedCode({text, language}: {text: string; language: string}) {
   const [highlighted, setHighlighted] = useState<{text: string; language: string; children: ReactNode[]} | null>(null);
@@ -37,7 +44,7 @@ export function Markdown({content, projectId, filePath, onNavigate}: {
       const language = /(?:^|\s)language-([^\s]+)/.exec(className || '')?.[1];
       return language ? <HighlightedCode language={language} text={String(children)} /> : <code {...props} className={className}>{children}</code>;
     },
-    img: ({src, alt, ...props}) => <img {...props} src={typeof src === 'string' ? assetUrl(src, projectId, filePath) : ''} alt={alt || ''} loading="lazy" />,
+    img: ({src, alt}) => <MarkdownImage url={typeof src === 'string' ? assetUrl(src, projectId, filePath) : ''} alt={alt || ''} />,
     a: ({href, children}) => {
       const external = /^https?:\/\//i.test(href || '');
       return <a href={href} target={external ? '_blank' : undefined} rel={external ? 'noreferrer' : undefined} onClick={(e) => {

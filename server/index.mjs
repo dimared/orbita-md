@@ -1,5 +1,5 @@
 import {execFile} from 'node:child_process';
-import {createHash, randomBytes, randomUUID} from 'node:crypto';
+import {createHash, randomUUID} from 'node:crypto';
 import fs from 'node:fs/promises';
 import {createServer} from 'node:http';
 import os from 'node:os';
@@ -11,11 +11,14 @@ import chokidar from 'chokidar';
 import express from 'express';
 import ignore from 'ignore';
 
+import {registerBrowserAccess} from './browser-access.mjs';
 import {registerFileActions} from './file-actions.mjs';
 import {gitAutomation} from './git-automation.mjs';
 import {gitBranches} from './git-branches.mjs';
 import {gitIdentitySettings} from './git-identity.mjs';
 import {cleanGitOutput, gitJournal} from './git-journal.mjs';
+import {confirmPath, showPairingCode} from './local-dialog.mjs';
+import {openBrowser} from './open-browser.mjs';
 import {startupSettings} from './startup.mjs';
 import {systemTrash} from './system-trash.mjs';
 import {registerUpdates} from './updates.mjs';
@@ -28,7 +31,6 @@ const hasLegacyData = await fs.stat(legacyDataDir).then((stat) => stat.isDirecto
 const dataDir = path.resolve(process.env.ORBITA_MD_DATA_DIR || process.env.FOLIO_DATA_DIR || (hasLegacyData ? legacyDataDir : path.join(appRoot, '.orbita-md-data')));
 const port = Number(process.env.PORT || 8080);
 const dev = process.argv.includes('--dev');
-const token = randomBytes(32).toString('hex');
 const MAX_FILE = 5 * 1024 * 1024;
 const TEXT = /\.(md|markdown|mdx|txt|json|ya?ml|toml|js|jsx|ts|tsx|css|scss|html|xml|csv|py|sh|cpp|h|ini|conf|log|svg)$/i;
 const SKIP = new Set(['.git', '.orbita-md-data', '.folio-data', '.folio-trash', 'node_modules', '.venv', 'vendor', 'dist', 'build']);
@@ -142,6 +144,15 @@ async function openProject(folder) {
   watch(item);
   return item;
 }
+async function approveManualPath(target, req, {create = false} = {}) {
+  if (typeof target !== 'string' || !path.isAbsolute(target)) fail(400, 'Укажите полный путь.');
+  const absolute = create ? path.join(await fs.realpath(path.dirname(target)), path.basename(target)) : await fs.realpath(target);
+  if (state.projects.some((item) => within(item.path, absolute)) ||
+      state.files.some((item) => path.join(item.path, item.singleFile) === absolute)) return absolute;
+  const allowed = await serial('picker', () => confirmPath(absolute, req.get('Accept-Language') === 'en').catch(() => false));
+  if (!allowed) fail(403, 'Доступ к пути не подтверждён.');
+  return absolute;
+}
 async function nativePicker(kind, language) {
   const title = language === 'en'
     ? (kind === 'file' ? 'Open file in OrbitaMD' : 'Open folder in OrbitaMD')
@@ -235,15 +246,19 @@ app.use((req, res, next) => {
   const host = req.headers.host;
   if (![ `127.0.0.1:${port}`, `localhost:${port}`, `orbita.localhost:${port}`, `orbita-md.localhost:${port}`, `folio.localhost:${port}`, `[::1]:${port}` ].includes(host)) return res.status(403).send('Invalid host');
   if (req.headers.origin && req.headers.origin !== `http://${host}`) return res.status(403).send('Invalid origin');
-  if (req.path.startsWith('/api/') && ['cross-site', 'same-site'].includes(req.headers['sec-fetch-site'])) return res.status(403).send('Cross-origin API request rejected');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'same-origin');
-  if (req.path.startsWith('/api/')) {
-    res.setHeader('Cache-Control', 'no-store');
-    if (!['GET', 'HEAD'].includes(req.method) && req.headers['x-orbita-md-token'] !== token && req.headers['x-folio-token'] !== token) return res.status(403).json({error: 'Обновите страницу и повторите действие.'});
-  }
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'none'" + (dev ? '' : "; script-src 'self'"));
   next();
 });
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (['cross-site', 'same-site'].includes(req.get('Sec-Fetch-Site'))) return res.status(403).send('Cross-origin API request rejected');
+  next();
+});
+app.get('/api/health', (_req, res) => res.json({app: 'orbita-md', version: appVersion, instance: process.env.ORBITA_INSTANCE}));
+const openTrustedBrowser = registerBrowserAccess(app, {openBrowser, port, showCode: showPairingCode});
 app.use(express.json({limit: '6mb'}));
 let pendingWrites = 0;
 app.use('/api', (req, res, next) => {
@@ -254,8 +269,7 @@ app.use('/api', (req, res, next) => {
   next();
 });
 const updating = registerUpdates({app, version: appVersion, fail, busy: () => pendingWrites > 1 || queues.size > 0, restart: () => shutdown(75)});
-app.get('/api/health', (_req, res) => res.json({app: 'orbita-md', version: appVersion, instance: process.env.ORBITA_INSTANCE}));
-app.get('/api/session', (_req, res) => res.json({token, platform: process.platform}));
+app.get('/api/session', (_req, res) => res.json({platform: process.platform}));
 app.get('/api/settings/startup', async (_req, res) => res.json(await startup.get()));
 app.put('/api/settings/startup', async (req, res) => {
   try { res.json(await serial('startup-settings', () => startup.update(req.body))); }
@@ -263,14 +277,14 @@ app.put('/api/settings/startup', async (req, res) => {
 });
 app.get('/api/projects', (_req, res) => res.json(state));
 app.post('/api/projects/open', async (req, res) => {
-  const selected = req.body.native ? await serial('picker', () => nativePicker('folder', req.get('Accept-Language'))) : req.body.path;
+  const selected = req.body.native ? await serial('picker', () => nativePicker('folder', req.get('Accept-Language'))) : await approveManualPath(req.body.path, req);
   if (!selected) return res.json({cancelled: true});
   res.json(await openProject(selected));
 });
 app.post('/api/files/open', async (req, res) => {
   const expectedHash = req.body.expectedHash;
   if (expectedHash !== undefined && (typeof expectedHash !== 'string' || !/^[a-f0-9]{64}$/.test(expectedHash))) fail(400, 'Некорректная версия файла.');
-  const selected = req.body.native ? await serial('picker', () => nativePicker('file', req.get('Accept-Language'))) : req.body.path;
+  const selected = req.body.native ? await serial('picker', () => nativePicker('file', req.get('Accept-Language'))) : await approveManualPath(req.body.path, req);
   if (!selected) return res.json({cancelled: true});
   if (expectedHash) {
     if (typeof selected !== 'string' || !path.isAbsolute(selected)) fail(400, 'Укажите полный путь к оригиналу.');
@@ -284,9 +298,9 @@ app.post('/api/files/save-as', async (req, res) => {
   const {path: target, content} = req.body;
   if (typeof target !== 'string' || !path.isAbsolute(target) || typeof content !== 'string') fail(400, 'Укажите полный путь к новому файлу.');
   if (Buffer.byteLength(content) > MAX_FILE) fail(413, 'Файл больше 5 МБ.');
-  const parent = await fs.realpath(path.dirname(target));
-  await fs.writeFile(path.join(parent, path.basename(target)), content, {flag: 'wx'});
-  res.json(await standalone(target));
+  const approved = await approveManualPath(target, req, {create: true});
+  await fs.writeFile(approved, content, {flag: 'wx'});
+  res.json(await standalone(approved));
 });
 app.post('/api/files/trash', async (req, res) => {
   const item = project(req);
@@ -656,10 +670,20 @@ app.use((error, _req, res, _next) => {
   const message = error.status ? error.message : ({ENOENT: 'Файл или папка больше не существуют.', EACCES: 'Нет доступа к файлу или папке.', EPERM: 'Операционная система не разрешила доступ.', EEXIST: 'Файл или папка уже существуют.'}[error.code] || 'Не удалось выполнить действие.');
   res.status(code).json({error: message, ...error.details});
 });
+const server = createServer(app);
 let vite;
 if (dev) {
   const {createServer: createViteServer} = await import('vite');
-  vite = await createViteServer({root: appRoot, server: {middlewareMode: true}, appType: 'spa'});
+  vite = await createViteServer({
+    root: appRoot, appType: 'spa',
+    server: {
+      middlewareMode: true, hmr: {server},
+      fs: {
+        allow: ['src', 'public', 'node_modules', 'index.html'].map((name) => path.join(appRoot, name)),
+        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.orbita-md-data/**', '**/.folio-data/**', dataDir.replaceAll('\\', '/') + '/**'],
+      },
+    },
+  });
   app.use(vite.middlewares);
 } else {
   try { await fs.access(path.join(appRoot, 'dist', 'index.html')); }
@@ -667,15 +691,13 @@ if (dev) {
   app.use(express.static(path.join(appRoot, 'dist')));
   app.get('/{*path}', (_req, res) => res.sendFile(path.join(appRoot, 'dist', 'index.html')));
 }
-const server = createServer(app);
 server.on('error', (error) => { console.error(error.code === 'EADDRINUSE' ? `Порт ${port} занят. Задайте другой через PORT.` : error.message); process.exit(1); });
 server.listen(port, '127.0.0.1', () => {
   const url = `http://orbita.localhost:${port}`;
   const systemName = {darwin: 'macOS', linux: 'Linux', win32: 'Windows'}[process.platform] || process.platform;
   console.log(`\n  OrbitaMD → ${url}\n  ${dev ? 'Режим разработки' : 'Готовая сборка'} · ${systemName}\n`);
   if (!process.argv.includes('--no-open') && (process.argv.includes('--open') || (startup.shouldOpen() && (process.argv.includes('--launcher') || process.argv.includes('--autostart'))))) {
-    const command = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd.exe', ['/c', 'start', '', url]] : ['xdg-open', [url]];
-    void exec(command[0], command[1], {timeout: 5000}).catch(() => {});
+    void openTrustedBrowser(new URL(url).host).catch(() => console.error('Откройте адрес OrbitaMD в браузере.'));
   }
 });
 async function shutdown(exitCode = 0) {

@@ -288,3 +288,10 @@ kbd { font: 10px/1.3 inherit; color: var(--muted); border: 1px solid var(--line)
 .branch-list section > button > svg { flex-shrink: 0; }
 .branch-create { border-top: 1px solid var(--line); padding-top: 15px; }
 .branch-create label { display: block; margin-bottom: 8px; font-size: 12px; }
+
+.browser-pairing { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; overflow: auto; background: var(--g-color-base-background); color: var(--g-color-text-primary); padding: 24px; font: 16px/1.5 system-ui, sans-serif; }
+.browser-pairing section { width: min(100%, 430px); }
+.browser-pairing .brand-mark { background: #e69850; color: #271d14; }
+.browser-pairing h1 { font-size: 24px; }
+.browser-pairing form, .browser-pairing section > div { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.browser-pairing [role=alert] { color: var(--g-color-text-danger); }

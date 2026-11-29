@@ -113,7 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             defer { busy = false; NSApp.dockTile.badgeLabel = nil }
             do {
                 try await ensureServer()
-                if openBrowser { activateEditor() }
+                if openBrowser { await activateEditor() }
             } catch {
                 if serverProcess?.isRunning == true { serverProcess?.terminate() }
                 showError(error)
@@ -190,8 +190,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         throw LauncherError.message("Сервер не ответил вовремя. Подробности: \(logURL.path)")
     }
 
-    private func activateEditor() {
+    private func activateEditor() async {
         if focusExistingTab() { return }
+        // Have the server deliver its ticket directly to the default browser.
+        let control = URL(string: "http://127.0.0.1:\(port)/api/pair/open")!
+        var request = URLRequest(url: control)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 12
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("1", forHTTPHeaderField: "X-Orbita-Pairing")
+        request.httpBody = Data(#"{"canonical":true}"#.utf8)
+        if let (_, response) = try? await session.data(for: request),
+           let http = response as? HTTPURLResponse, http.statusCode == 200 { return }
+        // Older servers can still open the editor by its ordinary URL.
         if !NSWorkspace.shared.open(browserURL) {
             showError(LauncherError.message("Не удалось открыть браузер. Откройте \(browserURL.absoluteString) вручную."))
         }

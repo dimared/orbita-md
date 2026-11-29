@@ -1,7 +1,7 @@
 # OrbitaMD
 
 [![Build](https://github.com/dimared/orbita-md/actions/workflows/build.yml/badge.svg)](https://github.com/dimared/orbita-md/actions/workflows/build.yml)
-[![v0.9.1 | 2026-11-29](https://img.shields.io/badge/v0.9.1-2026--11--29-blue?style=plastic)](https://github.com/dimared/orbita-md/releases/tag/v0.9.1)
+[![v0.9.2 | 2026-11-29](https://img.shields.io/badge/v0.9.2-2026--11--29-blue?style=plastic)](https://github.com/dimared/orbita-md/releases/tag/v0.9.2)
 [![License](https://img.shields.io/badge/license-MIT-green?style=plastic)](LICENSE)
 [![Downloads | macOS · Windows · Linux](https://img.shields.io/badge/Downloads-macOS_%C2%B7_Windows_%C2%B7_Linux-orange?style=plastic&logo=github&logoColor=white)](https://github.com/dimared/orbita-md/releases/latest)
 
@@ -34,14 +34,20 @@ Open **Settings** (the gear in the left rail) and choose **Interface language �
 
 | Download | Processor | Run |
 | --- | --- | --- |
-| [macOS app](https://github.com/dimared/orbita-md/releases/download/v0.9.1/orbita-md-0.9.1-macos-arm64-app.zip) | Apple Silicon | Open `OrbitaMD.app` |
-| [macOS app](https://github.com/dimared/orbita-md/releases/download/v0.9.1/orbita-md-0.9.1-macos-x64-app.zip) | Intel | Open `OrbitaMD.app` |
-| [macOS portable](https://github.com/dimared/orbita-md/releases/download/v0.9.1/orbita-md-0.9.1-darwin-arm64.zip) | Apple Silicon | `./OrbitaMD` |
-| [macOS portable](https://github.com/dimared/orbita-md/releases/download/v0.9.1/orbita-md-0.9.1-darwin-x64.zip) | Intel | `./OrbitaMD` |
-| [Windows](https://github.com/dimared/orbita-md/releases/download/v0.9.1/orbita-md-0.9.1-win32-x64.zip) | Intel/AMD 64-bit | `OrbitaMD.exe` |
-| [Linux (glibc)](https://github.com/dimared/orbita-md/releases/download/v0.9.1/orbita-md-0.9.1-linux-x64.zip) | Intel/AMD 64-bit | `./OrbitaMD` |
+| [macOS app](https://github.com/dimared/orbita-md/releases/download/v0.9.2/orbita-md-0.9.2-macos-arm64-app.zip) | Apple Silicon | Open `OrbitaMD.app` |
+| [macOS app](https://github.com/dimared/orbita-md/releases/download/v0.9.2/orbita-md-0.9.2-macos-x64-app.zip) | Intel | Open `OrbitaMD.app` |
+| [macOS portable](https://github.com/dimared/orbita-md/releases/download/v0.9.2/orbita-md-0.9.2-darwin-arm64.zip) | Apple Silicon | `./OrbitaMD` |
+| [macOS portable](https://github.com/dimared/orbita-md/releases/download/v0.9.2/orbita-md-0.9.2-darwin-x64.zip) | Intel | `./OrbitaMD` |
+| [Windows](https://github.com/dimared/orbita-md/releases/download/v0.9.2/orbita-md-0.9.2-win32-x64.zip) | Intel/AMD 64-bit | `OrbitaMD.exe` |
+| [Linux (glibc)](https://github.com/dimared/orbita-md/releases/download/v0.9.2/orbita-md-0.9.2-linux-x64.zip) | Intel/AMD 64-bit | `./OrbitaMD` |
 
 The launcher starts the server on loopback and opens your browser. Keep it running while editing. If port 8080 is already in use, stop the other instance or set the `PORT` environment variable. Linux native file dialogs use Zenity or KDialog, and trash uses GIO. The macOS and Windows packages do not carry a publisher certificate.
+
+## Browser access
+
+Opening OrbitaMD from the Dock or portable launcher connects the default browser automatically. On first use, a bookmark can open a second tab in that browser to complete the connection. Use **Get a code** to connect a different browser or profile. Match the request ID in the tab with the ID in the system dialog or interactive terminal. On Linux, automatic opening uses Python 3 and GIO, and the code dialog uses Zenity.
+
+OrbitaMD sends a single-use link through the operating system. The ticket expires in one minute. Each browser session is specific to its hostname and port. It ends when the server stops or after 90 days. The server checks it before serving notes, attachments, file events, Git and settings. Entering a new path outside previously opened locations requires local approval. Restart OrbitaMD to revoke all current sessions.
 
 ## Build from source
 

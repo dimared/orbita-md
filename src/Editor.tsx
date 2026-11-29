@@ -9,6 +9,7 @@ import type {DecorationSet} from '@codemirror/view';
 import {forwardRef, useEffect, useImperativeHandle, useRef} from 'react';
 
 import {assetUrl} from './api';
+import {loadAssetImage} from './asset-image';
 import {codeLanguage, fileLanguage, highlighter} from './highlighting';
 import {getLanguage, t, useLanguage} from './i18n';
 import {EditableTableWidget, focusTableCell, TableSourceWidget, tableSourceState} from './table-editing';
@@ -84,13 +85,16 @@ class CheckboxWidget extends WidgetType {
   }
   ignoreEvent() { return true; }
 }
+const imageCleanup = new WeakMap<HTMLElement, () => void>();
 class ImageWidget extends WidgetType {
+  destroy(dom: HTMLElement) { imageCleanup.get(dom)?.(); imageCleanup.delete(dom); }
   constructor(readonly url: string, readonly alt: string, readonly pos: number) { super(); }
   eq(other: ImageWidget) { return this.url === other.url && this.alt === other.alt && this.pos === other.pos; }
   toDOM(view: EditorView) {
     const wrapper = document.createElement('span'); wrapper.className = 'live-image';
-    const img = document.createElement('img'); img.src = this.url; img.alt = this.alt; img.loading = 'lazy';
+    const img = document.createElement('img'); img.alt = this.alt; img.loading = 'lazy';
     img.addEventListener('load', () => view.requestMeasure());
+    imageCleanup.set(wrapper, loadAssetImage(img, this.url));
     wrapper.append(img);
     wrapper.addEventListener('mousedown', (e) => { e.preventDefault(); view.dispatch({selection: {anchor: this.pos}}); view.focus(); });
     return wrapper;

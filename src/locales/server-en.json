@@ -1,4 +1,6 @@
 {
+  "Доступ к пути не подтверждён.": "Access to this path was not approved.",
+  "Укажите полный путь.": "Enter the full path.",
   "Для перемещения откройте папку проекта.": "Open a project folder to move files.",
   "Выберите обычный файл или папку.": "Choose a regular file or folder.",
   "Это имя уже занято.": "That name is taken.",

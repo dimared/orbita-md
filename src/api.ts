@@ -1,20 +1,15 @@
+import {privateFetch} from './browser-access';
 import {getLanguage, serverMessage, t} from './i18n';
 
-let csrfToken = '';
 export class ApiError extends Error {
   status: number;
   fallback?: boolean;
   constructor(message: string, status: number, fallback?: boolean) { super(message); this.status = status; this.fallback = fallback; }
 }
-export async function initialize() {
-  const result = await api<{token: string; platform: string}>('/session');
-  csrfToken = result.token;
-  return result;
-}
-export async function api<T = any>(route: string, options: RequestInit = {}, renew = true): Promise<T> {
-  const res = await fetch(`/api${route}`, {
+export async function api<T = any>(route: string, options: RequestInit = {}): Promise<T> {
+  const res = await privateFetch(`/api${route}`, {
     ...options,
-    headers: {'Content-Type': 'application/json', 'X-Orbita-MD-Token': csrfToken, 'Accept-Language': getLanguage(), ...options.headers},
+    headers: {'Content-Type': 'application/json', 'Accept-Language': getLanguage(), ...options.headers},
   });
   let data: any;
   try { data = await res.json(); }
@@ -23,10 +18,6 @@ export async function api<T = any>(route: string, options: RequestInit = {}, ren
     // Propagate cancellation so consumers never mistake an error object for data.
     if (error.name === 'AbortError' || options.signal?.aborted) throw error;
     throw new ApiError(t("Сервер вернул неожиданный ответ. Обновите страницу."), 502);
-  }
-  if (renew && res.status === 403 && data.error === 'Обновите страницу и повторите действие.') {
-    await initialize();
-    return api<T>(route, options, false);
   }
   if (!res.ok) throw new ApiError(serverMessage(data.error || '') || t("Не удалось выполнить запрос."), res.status, data.fallback);
   return data;
