@@ -12,7 +12,7 @@ import {assetUrl} from './api';
 import {loadAssetImage} from './asset-image';
 import {codeLanguage, fileLanguage, highlighter} from './highlighting';
 import {getLanguage, t, useLanguage} from './i18n';
-import {EditableTableWidget, focusTableCell, TableSourceWidget, tableSourceState} from './table-editing';
+import {EditableTableWidget, enterAdjacentTable, focusTableCell, TableSourceWidget, tableSourceState} from './table-editing';
 import type {EditorViewState} from './workspace';
 
 export type EditorHandle = {insert: (text: string) => void; wrap: (before: string, after?: string) => void; focusLine: (line: number) => void; focus: () => void; selectedText: () => string};
@@ -207,7 +207,11 @@ function livePreview(projectId: string, filePath: string): Extension {
     create: decorate,
     update: (_, transaction) => decorate(transaction.state),
     provide: (field) => EditorView.decorations.from(field),
-  }), keymap.of([{key: 'Enter', run: focusTableCell}, {key: 'Tab', run: focusTableCell}])];
+  }), keymap.of([
+    {key: 'ArrowUp', run: (view) => enterAdjacentTable(view, -1)},
+    {key: 'ArrowDown', run: (view) => enterAdjacentTable(view, 1)},
+    {key: 'Enter', run: focusTableCell}, {key: 'Tab', run: focusTableCell},
+  ])];
 }
 export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref) {
   const host = useRef<HTMLDivElement>(null);

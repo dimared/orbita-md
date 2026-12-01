@@ -28,7 +28,7 @@ async function latest(current) {
   let release, privateAccess = false;
   if (response.status === 404) {
     try { release = JSON.parse((await github(['api', `repos/${repo}/releases/latest`], 15000)).stdout); privateAccess = true; }
-    catch { return null; }
+    catch { throw new Error('GitHub Releases временно недоступен.'); }
   } else {
     if (!response.ok) throw new Error('GitHub Releases временно недоступен.');
     release = await response.json();
@@ -60,16 +60,20 @@ async function download(release, file) {
 }
 export function registerUpdates({app, version, busy, restart, fail}) {
   const launcher = process.env.ORBITA_INSTANCE && process.env.ORBITA_LAUNCHER;
-  let check, checkedAt = 0, preparing = false, prepared = '', restarting = false;
-  function offer() {
-    if (!check || Date.now() - checkedAt > 3600000) {
-      checkedAt = Date.now();
-      check = latest(version);
-    }
-    return check;
+  let cached, expires = 0, checking;
+  let preparing = false, prepared = '', restarting = false;
+  function offer(refresh = false) {
+    if (checking) return checking;
+    if (!refresh && Date.now() < expires) return cached;
+    checking = latest(version).then((release) => {
+      cached = release;
+      expires = Date.now() + 3600000;
+      return release;
+    }).finally(() => { checking = undefined; });
+    return checking;
   }
-  app.get('/api/update', async (_req, res) => {
-    const release = await offer();
+  app.get('/api/update', async (req, res) => {
+    const release = await offer(req.query.refresh === '1');
     res.json({version: release?.version || null, installable: !!launcher});
   });
   app.post('/api/update/prepare', async (req, res) => {

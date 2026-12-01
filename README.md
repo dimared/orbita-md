@@ -64,7 +64,7 @@ Open [localhost:8080](http://localhost:8080). For live development, run `pnpm de
 
 ## Updates
 
-A small version button appears when a newer stable release is available. In a binary installation, confirm to download the matching archive, check its SHA-256 against GitHub's release metadata, save your open files and restart. The launcher checks the new server before switching versions and cleaning up the previous runtime. Source checkouts link to the release. For **private** releases, sign in with the GitHub CLI (`gh auth login`) using an account with repository read access. Public releases need no account.
+The editor checks for updates when opened and every six hours while the tab stays open. Choose **Settings → Check for updates** to check immediately. A small version button appears when a newer stable release is available. In a binary installation, confirm to download the matching archive, check its SHA-256 against GitHub's release metadata, save your open files and restart. The launcher checks the new server before switching versions and cleaning up the previous runtime. Source checkouts link to the release. For **private** releases, sign in with the GitHub CLI (`gh auth login`) using an account with repository read access. Public releases need no account.
 
 The macOS app installs editor and server updates in the user's Application Support directory. Finder shows the version of the installed Dock launcher. The editor shows its own running version.
 

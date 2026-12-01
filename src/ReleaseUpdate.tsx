@@ -1,30 +1,67 @@
 import {Button, Loader} from '@gravity-ui/uikit';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 
 import {api, send} from './api';
 import {Overlay} from './components';
 import {t} from './i18n';
 
-type Offer = {version: string; installable: boolean};
+export type ReleaseOffer = {version: string; installable: boolean};
 
-export function ReleaseUpdate({beforeRestart}: {beforeRestart: () => Promise<boolean>}) {
-  const [offer, setOffer] = useState<Offer | null>(null);
-  const [open, setOpen] = useState(false);
-  const [phase, setPhase] = useState('');
-  const [error, setError] = useState('');
+async function checkRelease(manual: boolean, signal: AbortSignal): Promise<ReleaseOffer | null> {
+  const {version, installable} = await api<{version: string | null; installable: boolean}>(
+    manual ? '/update?refresh=1' : '/update', {signal},
+  );
+  return version ? {version, installable} : null;
+}
+
+export function useReleaseOffer(ready: boolean) {
+  const [offer, setOffer] = useState<ReleaseOffer | null>(null);
   useEffect(() => {
-    let active = true;
+    if (!ready) return;
+    const controller = new AbortController();
     const check = async () => {
       try {
-        const result = await api<Offer>('/update');
-        if (active && result.version && sessionStorage.getItem('orbita-md:skip-release') !== result.version) setOffer(result);
+        const result = await checkRelease(false, controller.signal);
+        if (!controller.signal.aborted) {
+          setOffer(result && sessionStorage.getItem('orbita-md:skip-release') !== result.version ? result : null);
+        }
       } catch { /* Offline editing does not depend on the release service. */ }
     };
     void check();
     const timer = setInterval(check, 6 * 3600000);
-    return () => {active = false; clearInterval(timer);};
-  }, []);
-  if (!offer) return null;
+    return () => { controller.abort(); clearInterval(timer); };
+  }, [ready]);
+  return [offer, setOffer] as const;
+}
+
+export function CheckForUpdates({onAvailable}: {onAvailable: (offer: ReleaseOffer) => void}) {
+  const [status, setStatus] = useState<'idle' | 'checking' | 'current' | 'error'>('idle');
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+  async function check() {
+    if (pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setStatus('checking');
+    try {
+      const offer = await checkRelease(true, controller.signal);
+      if (controller.signal.aborted) return;
+      if (offer) onAvailable(offer);
+      else setStatus('current');
+    } catch { if (!controller.signal.aborted) setStatus('error'); }
+    finally { pending.current = null; }
+  }
+  return <div className="setting-row"><div><strong>{t("Обновления")}</strong>
+    <div role="status">{status === 'current' && <p>{t("Доступных обновлений нет.")}</p>}
+      {status === 'error' && <p>{t("Не удалось проверить обновления.")}</p>}</div></div>
+    <Button loading={status === 'checking'} onClick={() => void check()}>{t("Проверить обновления")}</Button></div>;
+}
+
+export function ReleaseUpdate({offer, onClose, onLater, beforeRestart}: {
+  offer: ReleaseOffer; onClose: () => void; onLater: () => void; beforeRestart: () => Promise<boolean>;
+}) {
+  const [phase, setPhase] = useState('');
+  const [error, setError] = useState('');
   const {version, installable} = offer;
   async function install() {
     setError(''); setPhase(t("Скачиваем и проверяем обновление…"));
@@ -42,12 +79,11 @@ export function ReleaseUpdate({beforeRestart}: {beforeRestart: () => Promise<boo
     } catch (e) { setError(e instanceof Error ? e.message : t("Не удалось обновить OrbitaMD.")); }
     finally { setPhase(''); }
   }
-  return <><Button view="flat" size="s" onClick={() => setOpen(true)}>{t("Доступна v")}{version}</Button>
-    {open && <Overlay title={`OrbitaMD ${version}`} onClose={() => !phase && setOpen(false)}>
+  return <Overlay title={`OrbitaMD ${version}`} onClose={() => !phase && onClose()}>
       <p>{installable ? t("Скачать обновление, сохранить открытые файлы и перезапустить редактор?") : t("Новая версия доступна на GitHub. Эту копию вы запускаете из исходников.")}</p>
       {phase && <p role="status"><Loader size="s"/> {phase}</p>}
       {error && <p className="error-text" role="alert">{error}</p>}
-      <div className="modal-footer"><Button disabled={!!phase} onClick={() => {sessionStorage.setItem('orbita-md:skip-release',version); setOffer(null); setOpen(false);}}>{t("Позже")}</Button>
+      <div className="modal-footer"><Button disabled={!!phase} onClick={() => {sessionStorage.setItem('orbita-md:skip-release',version); onLater();}}>{t("Позже")}</Button>
         {installable ? <Button view="action" disabled={!!phase} onClick={() => void install()}>{t("Обновить и перезапустить")}</Button> : <a href="https://github.com/dimared/orbita-md/releases/latest" target="_blank" rel="noreferrer">{t("Открыть релиз")}</a>}</div>
-    </Overlay>}</>;
+    </Overlay>;
 }

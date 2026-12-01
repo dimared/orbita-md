@@ -1,4 +1,11 @@
 {
+  "Обновления": "Updates",
+  "Доступных обновлений нет.": "No updates available.",
+  "Не удалось проверить обновления.": "Could not check for updates.",
+  "Проверить обновления": "Check for updates",
+  "Скопировать путь": "Copy path",
+  "Путь скопирован": "Path copied",
+  "Не удалось скопировать путь. Проверьте доступ браузера к буферу обмена.": "Could not copy the path. Check your browser’s clipboard permissions.",
   "Изображение больше 5 МБ.": "The image exceeds 5 MB.",
   "Сначала сохраните заметку: изображение будет помещено рядом с ней.": "Save the note first so the image can be stored next to it.",
   "Браузер не передаёт путь к папке этого файла. Откройте оригинал через системное окно, чтобы прикрепить изображение рядом с ним.": "The browser cannot access this file’s folder. Open the original with the system file picker to attach an image next to it.",

@@ -130,9 +130,27 @@ export function focusTableCell(view: EditorView): boolean {
   table.focusSelection(); return true;
 }
 
+export function enterAdjacentTable(view: EditorView, direction: -1 | 1): boolean {
+  const {doc, selection} = view.state;
+  if (selection.ranges.length !== 1 || !selection.main.empty) return false;
+  const line = doc.lineAt(selection.main.head);
+  const next = line.number + direction;
+  const table = [...(editorTables.get(view) || [])].find(({table}) =>
+    doc.lineAt(direction > 0 ? table.from : table.to).number === next);
+  if (!table) return false;
+  // Within a wrapped paragraph, let CodeMirror move by one visual line.
+  const cursor = view.moveVertically(selection.main, direction > 0);
+  if (doc.lineAt(cursor.head).number === line.number) return false;
+  const x = selection.main.goalColumn == null ? view.coordsAtPos(selection.main.head)?.left :
+    view.contentDOM.getBoundingClientRect().left + selection.main.goalColumn;
+  table.focusEdge(direction, x);
+  return true;
+}
+
 class TableController {
   readonly locale = getLanguage();
   readonly element = document.createElement('div');
+  private readonly resize: ResizeObserver;
   private grid = document.createElement('table');
   private scroll = document.createElement('div');
   private caption = document.createElement('span');
@@ -149,7 +167,11 @@ class TableController {
   private focusFrame = 0;
 
   constructor(readonly view: EditorView, public table: Table) {
-    this.element.className = 'live-table markdown-body'; this.element.contentEditable = 'false';
+    // CodeMirror measures the outer widget's border box. Keep the table's
+    // vertical spacing inside that box so hit-testing matches its position.
+    this.element.className = 'live-table-block'; this.element.contentEditable = 'false';
+    const panel = document.createElement('div'); panel.className = 'live-table markdown-body';
+    this.element.append(panel);
     this.element.setAttribute('aria-label', t("Таблица"));
     const toolbar = document.createElement('div'); toolbar.className = 'live-table-toolbar'; toolbar.setAttribute('role', 'toolbar'); toolbar.setAttribute('aria-label', t("Действия с таблицей"));
     this.caption.className = 'live-table-position';
@@ -163,7 +185,7 @@ class TableController {
     });
     toolbar.append(this.caption, this.rowMenu, this.colMenu, this.alignMenu, source);
     this.scroll.className = 'live-table-scroll'; this.grid.setAttribute('role', 'grid'); this.grid.setAttribute('aria-label', t("Редактируемая таблица"));
-    this.scroll.append(this.grid); this.element.append(toolbar, this.scroll);
+    this.scroll.append(this.grid); panel.append(toolbar, this.scroll);
     this.element.addEventListener('keydown', (event) => {
       const key = event.key.toLowerCase();
       if (event.target !== this.input && (event.metaKey || event.ctrlKey) && (key === 'z' || key === 'y')) {
@@ -174,6 +196,8 @@ class TableController {
     });
     editorTables.set(view, editorTables.get(view) || new Set()); editorTables.get(view)!.add(this);
     controllers.set(this.element, this); this.render();
+    this.resize = new ResizeObserver(() => this.view.requestMeasure());
+    this.resize.observe(this.element);
   }
 
   private menu(label: string, options: string[][], action: (value: string) => void): HTMLSelectElement {
@@ -208,6 +232,11 @@ class TableController {
           cell.addEventListener('click', () => { if (!this.input || !cell.contains(this.input)) this.activate(rowIndex, colIndex); });
           cell.addEventListener('keydown', (event) => {
             if (event.target !== cell) return;
+            if (!event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+              event.preventDefault(); event.stopPropagation();
+              this.moveRow(event.key === 'ArrowUp' ? -1 : 1);
+              return;
+            }
             if (event.key === 'Enter' || event.key === 'F2') { event.preventDefault(); event.stopPropagation(); this.activate(rowIndex, colIndex); }
             if (event.key === 'Tab') { event.preventDefault(); event.stopPropagation(); this.active = {row: rowIndex, col: colIndex}; this.move(event.shiftKey ? -1 : 1); }
           });
@@ -272,6 +301,26 @@ class TableController {
       else this.cells[this.active.row]?.[this.active.col]?.focus({preventScroll: true});
       this.view.requestMeasure();
     });
+  }
+  private focusCell(row: number, col: number) {
+    this.active = {row, col};
+    this.input = null;
+    this.render();
+    const cell = this.cells[row][col];
+    cell.focus({preventScroll: true});
+    this.setSelection();
+    cell.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  }
+  focusEdge(direction: -1 | 1, x?: number) {
+    const row = direction > 0 ? 0 : this.cells.length - 1;
+    const col = this.cells[row].findIndex((cell) => x == null || x <= cell.getBoundingClientRect().right);
+    this.focusCell(row, col < 0 ? this.cells[row].length - 1 : col);
+  }
+  private moveRow(direction: -1 | 1, keepEditing = false) {
+    const row = this.active.row + direction;
+    if (row < 0 || row >= this.cells.length) this.leave(direction, false);
+    else if (keepEditing) this.activate(row, this.active.col);
+    else this.focusCell(row, this.active.col);
   }
   focusSelection() {
     const head = this.view.state.selection.main.head;
@@ -378,13 +427,20 @@ class TableController {
     if (index >= this.table.rows.length * count) { this.active.col = index % count; this.changeRow('below'); return; }
     this.activate(Math.floor(index / count), index % count, true);
   }
-  private leave(direction: -1 | 1) {
+  private leave(direction: -1 | 1, extendDocument = true) {
     if (!this.current()) return;
-    const {from, to} = this.table;
+    const doc = this.view.state.doc;
+    const next = doc.lineAt(direction < 0 ? this.table.from : this.table.to).number + direction;
+    const atEdge = next < 1 || next > doc.lines;
+    if (atEdge && !extendDocument) return;
     this.input = null; this.render();
-    if (direction > 0 && to === this.view.state.doc.length) this.view.dispatch({changes: {from: to, insert: '\n\n'}, selection: {anchor: to + 2}, annotations: isolateHistory.of('full')});
-    else if (direction < 0 && this.view.state.doc.lineAt(from).number === 1) this.view.dispatch({changes: {from: 0, insert: '\n\n'}, selection: {anchor: 0}, annotations: isolateHistory.of('full')});
-    else this.view.dispatch({selection: {anchor: direction < 0 ? this.view.state.doc.lineAt(Math.max(0, from - 1)).from : Math.min(to + 1, this.view.state.doc.length)}});
+    if (atEdge) {
+      const from = direction < 0 ? 0 : doc.length;
+      this.view.dispatch({changes: {from, insert: '\n\n'}, selection: {anchor: direction < 0 ? 0 : from + 2}, annotations: isolateHistory.of('full'), scrollIntoView: true});
+    } else {
+      const line = doc.line(next);
+      this.view.dispatch({selection: {anchor: direction < 0 ? line.to : line.from}, scrollIntoView: true});
+    }
     this.view.focus();
   }
   private keydown(event: KeyboardEvent) {
@@ -405,11 +461,12 @@ class TableController {
     } else if (event.key === 'Escape') {
       event.preventDefault(); event.stopPropagation(); this.input = null; this.render(); this.cells[this.active.row][this.active.col].focus(); this.firstInput = true; this.view.requestMeasure();
     } else if ((event.key === 'ArrowUp' && input.selectionStart === 0 && input.selectionEnd === 0) || (event.key === 'ArrowDown' && input.selectionStart === input.value.length && input.selectionEnd === input.value.length)) {
-      const row = this.active.row + (event.key === 'ArrowUp' ? -1 : 1);
-      if (row >= 0 && row < this.table.rows.length) { event.preventDefault(); event.stopPropagation(); this.activate(row, this.active.col); }
+      if (mod || event.altKey || event.shiftKey) return;
+      event.preventDefault(); event.stopPropagation();
+      this.moveRow(event.key === 'ArrowUp' ? -1 : 1, true);
     }
   }
-  destroy() { this.disposed = true; cancelAnimationFrame(this.focusFrame); editorTables.get(this.view)?.delete(this); }
+  destroy() { this.disposed = true; this.resize.disconnect(); cancelAnimationFrame(this.focusFrame); editorTables.get(this.view)?.delete(this); }
 }
 
 export class EditableTableWidget extends WidgetType {
