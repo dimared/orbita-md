@@ -74,6 +74,13 @@ kbd { font: 10px/1.3 inherit; color: var(--muted); border: 1px solid var(--line)
 .is-live .cm-scroller { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 
 .close-all-tabs { position: sticky; left: 0; z-index: 1; display: flex; align-items: center; flex-shrink: 0; padding: 0 5px; border-right: 1px solid var(--line); background: var(--surface-soft); color: var(--muted); }
+.mermaid-renderer { position: fixed; top: 0; left: -10000px; width: 1000px; height: 600px; visibility: hidden; border: 0; pointer-events: none; }
+.mermaid-diagram { display: grid; min-width: 0; padding: 10px 0; }
+.mermaid-diagram img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.mermaid-diagram pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); }
+.mermaid-error { color: var(--danger); font-size: .85em; }
+.live-mermaid { cursor: text; }
+.live-mermaid:focus-visible { outline: 2px solid var(--accent); }
 .live-rule { padding: 16px 0; cursor: text; }
 .live-rule hr { margin: 0; border: 0; border-top: 1px solid var(--line); }
 

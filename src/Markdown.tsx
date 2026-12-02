@@ -1,12 +1,33 @@
 import {highlightTree} from '@lezer/highlight';
-import {useEffect, useRef, useState} from 'react';
+import {useContext, useEffect, useRef, useState} from 'react';
 import type {ReactNode} from 'react';
 import ReactMarkdown from 'react-markdown';
+import type {ExtraProps} from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import {assetUrl} from './api';
 import {loadAssetImage} from './asset-image';
 import {codeLanguage, highlighter} from './highlighting';
+import {useLanguage} from './i18n';
+import {MermaidDark, showMermaid} from './mermaid';
+
+function MermaidDiagram({source}: {source: string}) {
+  const host = useRef<HTMLDivElement>(null);
+  const dark = useContext(MermaidDark);
+  const language = useLanguage();
+  useEffect(() => showMermaid(host.current!, source, dark), [source, dark, language]);
+  return <div ref={host} className="mermaid-diagram" />;
+}
+
+function MarkdownPre({node, children}: ExtraProps & {children?: ReactNode}) {
+  const code = node?.children[0];
+  if (code?.type === 'element' && code.tagName === 'code' && Array.isArray(code.properties.className) &&
+    code.properties.className.some((name) => String(name).toLowerCase() === 'language-mermaid')) {
+    const text = code.children[0];
+    return <MermaidDiagram source={text?.type === 'text' ? text.value : ''} />;
+  }
+  return <pre>{children}</pre>;
+}
 
 function MarkdownImage({url, alt}: {url: string; alt: string}) {
   const ref = useRef<HTMLImageElement>(null);
@@ -40,6 +61,7 @@ export function Markdown({content, projectId, filePath, onNavigate}: {
   content: string; projectId: string; filePath: string; onNavigate?: (path: string) => void;
 }) {
   return <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+    pre: MarkdownPre,
     code: ({className, children, node: _node, ...props}) => {
       const language = /(?:^|\s)language-([^\s]+)/.exec(className || '')?.[1];
       return language ? <HighlightedCode language={language} text={String(children)} /> : <code {...props} className={className}>{children}</code>;

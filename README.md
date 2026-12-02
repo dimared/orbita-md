@@ -1,7 +1,7 @@
 # OrbitaMD
 
 [![Build](https://github.com/dimared/orbita-md/actions/workflows/build.yml/badge.svg)](https://github.com/dimared/orbita-md/actions/workflows/build.yml)
-[![v0.9.3 | 2026-12-02](https://img.shields.io/badge/v0.9.3-2026--12--02-blue?style=plastic)](https://github.com/dimared/orbita-md/releases/tag/v0.9.3)
+[![v0.9.4 | 2026-12-02](https://img.shields.io/badge/v0.9.4-2026--12--02-blue?style=plastic)](https://github.com/dimared/orbita-md/releases/tag/v0.9.4)
 [![License](https://img.shields.io/badge/license-MIT-green?style=plastic)](LICENSE)
 [![Downloads | macOS · Windows · Linux](https://img.shields.io/badge/Downloads-macOS_%C2%B7_Windows_%C2%B7_Linux-orange?style=plastic&logo=github&logoColor=white)](https://github.com/dimared/orbita-md/releases/latest)
 
@@ -14,6 +14,7 @@ OrbitaMD is a local Markdown editor that runs in your browser. Open a folder on 
 ## Features
 
 - **Four editor modes.** Write in Live Preview, edit the Markdown source, open a side-by-side preview, or switch to reading mode.
+- **Mermaid diagrams.** Render diagrams offline. In Live Preview, click a diagram or move the cursor into it to edit its source. Move the cursor out to see the diagram again.
 - **Visual tables.** Edit cells directly, move between them with Tab, add or remove rows and columns, and change column alignment. The result is a regular Markdown table.
 - **Projects and loose files.** Search a folder, move and rename notes, or open an external file in its own tab alongside the project. Paste or drop an image to save it next to the note.
 - **Git in the sidebar.** Review diffs, stage changes, switch branches, commit, pull and push. For automatic sync, choose whether to commit staged changes or all changes, then enable push or fast-forward pull as needed.
@@ -32,12 +33,12 @@ OrbitaMD is a local Markdown editor that runs in your browser. Open a folder on 
 
 | Download | Processor | Run |
 | --- | --- | --- |
-| [macOS app](https://github.com/dimared/orbita-md/releases/download/v0.9.3/orbita-md-0.9.3-macos-arm64-app.zip) | Apple Silicon | Open `OrbitaMD.app` |
-| [macOS app](https://github.com/dimared/orbita-md/releases/download/v0.9.3/orbita-md-0.9.3-macos-x64-app.zip) | Intel | Open `OrbitaMD.app` |
-| [macOS portable](https://github.com/dimared/orbita-md/releases/download/v0.9.3/orbita-md-0.9.3-darwin-arm64.zip) | Apple Silicon | `./OrbitaMD` |
-| [macOS portable](https://github.com/dimared/orbita-md/releases/download/v0.9.3/orbita-md-0.9.3-darwin-x64.zip) | Intel | `./OrbitaMD` |
-| [Windows](https://github.com/dimared/orbita-md/releases/download/v0.9.3/orbita-md-0.9.3-win32-x64.zip) | Intel/AMD 64-bit | `OrbitaMD.exe` |
-| [Linux (glibc)](https://github.com/dimared/orbita-md/releases/download/v0.9.3/orbita-md-0.9.3-linux-x64.zip) | Intel/AMD 64-bit | `./OrbitaMD` |
+| [macOS app](https://github.com/dimared/orbita-md/releases/download/v0.9.4/orbita-md-0.9.4-macos-arm64-app.zip) | Apple Silicon | Open `OrbitaMD.app` |
+| [macOS app](https://github.com/dimared/orbita-md/releases/download/v0.9.4/orbita-md-0.9.4-macos-x64-app.zip) | Intel | Open `OrbitaMD.app` |
+| [macOS portable](https://github.com/dimared/orbita-md/releases/download/v0.9.4/orbita-md-0.9.4-darwin-arm64.zip) | Apple Silicon | `./OrbitaMD` |
+| [macOS portable](https://github.com/dimared/orbita-md/releases/download/v0.9.4/orbita-md-0.9.4-darwin-x64.zip) | Intel | `./OrbitaMD` |
+| [Windows](https://github.com/dimared/orbita-md/releases/download/v0.9.4/orbita-md-0.9.4-win32-x64.zip) | Intel/AMD 64-bit | `OrbitaMD.exe` |
+| [Linux (glibc)](https://github.com/dimared/orbita-md/releases/download/v0.9.4/orbita-md-0.9.4-linux-x64.zip) | Intel/AMD 64-bit | `./OrbitaMD` |
 
 The launcher starts the server on loopback and opens your browser. Keep it running while editing. If port 8080 is already in use, stop the other instance or set the `PORT` environment variable. Linux native file dialogs use Zenity or KDialog, and trash uses GIO. The macOS and Windows packages do not carry a publisher certificate.
 

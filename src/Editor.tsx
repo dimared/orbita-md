@@ -6,12 +6,14 @@ import {Compartment, EditorState, RangeSetBuilder, StateField} from '@codemirror
 import type {Extension} from '@codemirror/state';
 import {Decoration, EditorView, drawSelection, dropCursor, highlightActiveLine, keymap, lineNumbers, placeholder, rectangularSelection, WidgetType} from '@codemirror/view';
 import type {DecorationSet} from '@codemirror/view';
-import {forwardRef, useEffect, useImperativeHandle, useRef} from 'react';
+import {forwardRef, useContext, useEffect, useImperativeHandle, useRef} from 'react';
 
 import {assetUrl} from './api';
 import {loadAssetImage} from './asset-image';
 import {codeLanguage, fileLanguage, highlighter} from './highlighting';
 import {getLanguage, t, useLanguage} from './i18n';
+import {MermaidDark} from './mermaid';
+import {enterMermaid, MermaidWidget} from './mermaid-widget';
 import {EditableTableWidget, enterAdjacentTable, focusTableCell, TableSourceWidget, tableSourceState} from './table-editing';
 import type {EditorViewState} from './workspace';
 
@@ -116,7 +118,7 @@ class RuleWidget extends WidgetType {
   }
   ignoreEvent() { return false; }
 }
-function livePreview(projectId: string, filePath: string): Extension {
+function livePreview(projectId: string, filePath: string, dark: boolean): Extension {
   const decorate = (state: EditorState) => {
     const ranges: {from: number; to: number; deco: Decoration}[] = [];
     const tree = syntaxTree(state);
@@ -146,6 +148,14 @@ function livePreview(projectId: string, filePath: string): Extension {
         for (let pos = line.from; pos <= to;) { const l = state.doc.lineAt(pos); add(l.from, l.from, Decoration.line({class: 'live-quote'})); pos = l.to + 1; }
       }
       if (name === 'FencedCode') {
+        const info = node.node.getChild('CodeInfo');
+        if (!active && info && /^mermaid(?:\s|$)/i.test(state.sliceDoc(info.from, info.to))) {
+          const parts = node.node.getChildren('CodeText');
+          const source = parts.map((part) => state.sliceDoc(part.from, part.to)).join('');
+          const widget = new MermaidWidget(source, parts[0]?.from ?? info.to, dark);
+          add(from, to, Decoration.replace({widget, block: true}));
+          return false;
+        }
         for (let pos = line.from; pos <= to;) { const l = state.doc.lineAt(pos); add(l.from, l.from, Decoration.line({class: 'live-code-line'})); pos = l.to + 1; }
       }
       if (name === 'Table') {
@@ -203,11 +213,18 @@ function livePreview(projectId: string, filePath: string): Extension {
     ranges.forEach(({from, to, deco}) => builder.add(from, to, deco));
     return builder.finish();
   };
-  return [tableSourceState, StateField.define<DecorationSet>({
+  const diagramsAndMarkup = StateField.define<DecorationSet>({
     create: decorate,
     update: (_, transaction) => decorate(transaction.state),
     provide: (field) => EditorView.decorations.from(field),
-  }), keymap.of([
+  });
+  const diagramKeys = (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'] as const).map((key) => {
+    const vertical = key === 'ArrowUp' || key === 'ArrowDown';
+    const direction = key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 1;
+    const move = (view: EditorView, extend: boolean) => enterMermaid(view, view.state.field(diagramsAndMarkup), direction, vertical, extend);
+    return {key, run: (view: EditorView) => move(view, false), shift: (view: EditorView) => move(view, true)};
+  });
+  return [tableSourceState, diagramsAndMarkup, keymap.of([...diagramKeys,
     {key: 'ArrowUp', run: (view) => enterAdjacentTable(view, -1)},
     {key: 'ArrowDown', run: (view) => enterAdjacentTable(view, 1)},
     {key: 'Enter', run: focusTableCell}, {key: 'Tab', run: focusTableCell},
@@ -218,6 +235,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
   const view = useRef<EditorView | null>(null);
   const callbacks = useRef(props); callbacks.current = props;
   const uiLanguage = useLanguage();
+  const dark = useContext(MermaidDark);
   const labels = useRef(new Compartment());
   const mode = useRef(new Compartment());
   const language = useRef(new Compartment());
@@ -249,7 +267,7 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     const v = new EditorView({parent: host.current, state: EditorState.create({doc: props.value, extensions: [
       labels.current.of([]), history(), drawSelection(), dropCursor(), rectangularSelection(), indentOnInput(), highlightSelectionMatches(),
       language.current.of([]), syntaxHighlighting(highlighter), EditorView.lineWrapping,
-      mode.current.of(props.live ? livePreview(props.projectId, props.filePath) : [lineNumbers(), highlightActiveLine()]),
+      mode.current.of(props.live ? livePreview(props.projectId, props.filePath, dark) : [lineNumbers(), highlightActiveLine()]),
       keymap.of([{key: 'Mod-s', run: () => { callbacks.current.onSave(); return true; }}, ...defaultKeymap, ...historyKeymap, ...searchKeymap, indentWithTab]),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) { const text = update.state.doc.toString(); lastValue.current = text; callbacks.current.onChange(text); }
@@ -306,8 +324,8 @@ export const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref
     return () => { cancelled = true; };
   }, [props.filePath]);
   useEffect(() => {
-    view.current?.dispatch({effects: mode.current.reconfigure(props.live ? livePreview(props.projectId, props.filePath) : [lineNumbers(), highlightActiveLine()])});
-  }, [props.live, props.projectId, props.filePath, uiLanguage]);
+    view.current?.dispatch({effects: mode.current.reconfigure(props.live ? livePreview(props.projectId, props.filePath, dark) : [lineNumbers(), highlightActiveLine()])});
+  }, [props.live, props.projectId, props.filePath, uiLanguage, dark]);
   useEffect(() => {
     view.current?.dispatch({effects: labels.current.reconfigure([
       EditorState.phrases.of(uiLanguage === 'ru' ? russianEditorPhrases : {}),

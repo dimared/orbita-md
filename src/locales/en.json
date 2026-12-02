@@ -1,4 +1,8 @@
 {
+  "Диаграмма Mermaid": "Mermaid diagram",
+  "Редактировать исходник диаграммы": "Edit diagram source",
+  "Не удалось построить диаграмму Mermaid.": "Could not render the Mermaid diagram.",
+  "Не удалось загрузить Mermaid.": "Could not load Mermaid.",
   "Обновления": "Updates",
   "Доступных обновлений нет.": "No updates available.",
   "Не удалось проверить обновления.": "Could not check for updates.",
